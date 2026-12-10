@@ -57,4 +57,7 @@ jobs:
         env:
           PLUMB_SERIES_ENDPOINT: https://support.plumbspec.org
           PLUMB_SERIES_CREDENTIAL: ${{ secrets.PLUMB_CREDENTIAL }}
-        run: ~/.local/bin/plumb board --series build/plumb/series.jsonl --push
+        # The tool under this workflow's Python, which holds pytest and goldspec. The launcher runs
+        # whichever new-enough Python the installer found first, and on the runner that is the
+        # system's, which has neither.
+        run: python3 ~/.local/bin/plumb.pyz board --series build/plumb/series.jsonl --push
