@@ -25,5 +25,9 @@ sources      = ["src/goldspec"]
 # and the library are separate ways in when the first is a thin wrapper over the second.
 entry_points = ["goldspec.cli:main"]
 
+# The name plumbspec's live results page links to this project's spec, so exactly `goldspec`. Where
+# the history goes is named in the environment of the run, in `.github/workflows/build.yml`.
+subject = "goldspec"
+
 # Off because it is slow, not because it is optional. `plumb board --mutation` for a run.
 mutation = false
