@@ -1,17 +1,20 @@
 name: verify
 
 # The suite and the spec gate, on a machine that did not grow a developer's environment. It installs
-# what `pyproject` declares and runs both — nothing here signs, stamps or publishes anything.
+# what `pyproject` declares, runs both, and sends the run's board to the hosted series. Nothing here
+# signs or stamps anything.
 #
-# **Asked for, never automatic**, as plumb's is: it is a step in a cut, so it runs when somebody is
-# cutting. A build that fires on every push trains the habit of scrolling past a red mark, and the
-# one run that matters stops being read. Between cuts, a green result is still one machine's word.
+# **On every push to master, and by hand for a cut**, as plumb's is. The hosted series is what
+# plumbspec's live results page and its roadmap read: how fast a story goes from stated to proven is
+# measured from every change that lands, not only from each release.
 #
 # **Every action is pinned to a commit, not a tag.** A tag is mutable — whoever owns the action can
 # repoint it — and the artifact this build vouches for is signed. The trailing comment names the
 # version the commit was, and dependabot updates both together.
 
 on:
+  push:
+    branches: [master]
   workflow_dispatch:
 
 permissions:
@@ -43,3 +46,15 @@ jobs:
 
       - name: gate goldspec's own spec
         run: goldspec spec
+
+      # plumb as an adopter gets it: the signed installer, never a checkout of plumb. A board
+      # cannot turn this build red, since the suite above is the gate; until the PLUMB_CREDENTIAL
+      # secret is set, the run says the series stayed local and carries on.
+      - name: install plumb
+        run: curl -fsSL https://plumb.plumbspec.org/install.sh | PLUMB_REQUIRE_SIGNATURE=1 sh
+
+      - name: board, and hand the series to its holder
+        env:
+          PLUMB_SERIES_ENDPOINT: https://support.plumbspec.org
+          PLUMB_SERIES_CREDENTIAL: ${{ secrets.PLUMB_CREDENTIAL }}
+        run: ~/.local/bin/plumb board --series build/plumb/series.jsonl --push
