@@ -1,6 +1,6 @@
 # spe · specify a process
 
-**Last updated** 2026-10-26 v9
+**Last updated** 2026-12-10 v10
 
 What somebody who owns a process does to write it down, so that what they decided can be argued
 with and what they left out can be found. This is the method's main flow: every other flow is one
@@ -70,6 +70,8 @@ flowchart TD
 | spe1-1-inf6 | Out | `requirement` | yes | derived |
 
 #### User Requirements
+  * spe1-1-ur1 - whoever reads goldspec's README or its source, a person or an agent, finds where
+    plumbspec's services are listed and the command that enrols
 
 #### System Requirements
 
