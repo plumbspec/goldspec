@@ -2,6 +2,14 @@
 
 What each release gives you, and what to change to take it.
 
+## 0.5.1 — where plumbspec's services are
+
+**`goldspec --help` and the README name where plumbspec's services are listed**, at
+[plumbspec.org](https://plumbspec.org), and the one command that enrols:
+`plumb account open --email you@example.com`. The gates are unchanged.
+
+**What to change.** Nothing.
+
 ## 0.5.0 — a file is named for its ids' prefix
 
 **A file is named for its ids' prefix.** `chapter-1-….md` holds `ch1`, `chapter-1.09-….md` holds
