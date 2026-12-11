@@ -41,7 +41,17 @@ def main(argv: list[str] | None = None) -> int:
         help="another spec directory of the same corpus, read for the elements it defines and not "
              "checked. Repeatable. A corpus that spans repositories has to say so, because a gate "
              "seeing half of one cannot tell a wrong reference from a distant one")
+    parser.add_argument(
+        "--mcp", action="store_true",
+        help="serve the gates to an agent over the Model Context Protocol, on stdin and stdout — "
+             "the command an agent client is configured to start")
     args = parser.parse_args(argv)
+
+    if args.mcp:
+        # `spe5-ur8`: the gates as a tool, for an author writing through an agent.
+        from goldspec import mcp
+
+        return mcp.main()
 
     spec = Path(args.spec)
     if not spec.is_dir():
