@@ -2,6 +2,32 @@
 
 What each release gives you, and what to change to take it.
 
+## 0.6.0 — the gates as an agent's tool (pre-alpha)
+
+**Pre-alpha: try it, and expect it to change.** `goldspec --mcp` serves the gates over the
+[Model Context Protocol](https://modelcontextprotocol.io), the open standard agent clients speak,
+so a coding agent can check the spec it writes. Point the client at the command `goldspec` with
+the argument `--mcp`. It speaks over stdin and stdout, opens no port, and needs nothing beyond the
+Python goldspec already runs on.
+
+Its one tool, `gates`, returns the faults exactly as `goldspec` prints them, then what the run read.
+A spec with faults is a result to act on, not an error. A spec directory that is not there comes
+back as a message saying so. The current protocol revision and the earlier handshake revisions are
+both served from the same command.
+
+Which tools a small model running on your own machine calls reliably is still being measured. The
+tool's name, arguments and wording can change before it leaves pre-alpha.
+
+**What to change.** Nothing. The command line is unchanged.
+
+## 0.5.1 — where plumbspec's services are
+
+**`goldspec --help` and the README name where plumbspec's services are listed**, at
+[plumbspec.org](https://plumbspec.org), and the one command that enrols:
+`plumb account open --email you@example.com`. The gates are unchanged.
+
+**What to change.** Nothing.
+
 ## 0.5.0 — a file is named for its ids' prefix
 
 **A file is named for its ids' prefix.** `chapter-1-….md` holds `ch1`, `chapter-1.09-….md` holds
