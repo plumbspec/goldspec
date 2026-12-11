@@ -1,6 +1,6 @@
 # spe · specify a process
 
-**Last updated** 2026-12-10 v10
+**Last updated** 2026-12-11 v11
 
 What somebody who owns a process does to write it down, so that what they decided can be argued
 with and what they left out can be found. This is the method's main flow: every other flow is one
@@ -268,6 +268,9 @@ flowchart TD
     reported
   * spe5-ur7 - a link to a flow file that is not in the corpus is reported, so a hand-off to a
     chapter nobody wrote is never mistaken for one that exists
+  * spe5-ur8 - an author who writes through an agent, on a model they run themselves or one they
+    reach, has the agent run the gates as a tool through the Model Context Protocol, the open
+    standard agent clients speak, and the agent reads the faults the author would
 
 #### System Requirements
   * spe5-sr01 - the gate is a pure source scan — no build, no network, no rendering
@@ -289,6 +292,9 @@ flowchart TD
     the run warns, naming those flows and the one that reaches the most as the likely main flow
   * spe5-sr09 - an element a sub-flow makes and a flow outside it takes is declared at the step it
     leaves through; one made and taken inside the sub-flow, at whatever depth, has not left it
+  * spe5-sr11 - the gates are served over the protocol's stdio transport, from a process the client
+    starts, written on the language's standard library, and every fault an agent is handed is one
+    the command line prints, derived once
 
 #### Non-Functional Requirements
   * spe5-nfr1 - a gate reports what it can decide and never what it would have to judge
@@ -301,6 +307,8 @@ flowchart TD
   * spe5-u1 - a stated constraint and the code that enforces it can still drift, and nothing
     compares them; the candidates are a citation from the constraint to what enforces it, a test
     asserting the two agree, or accepting this as a place the method describes and does not verify
+  * spe5-u2 - how many faults a small local model can act on at once is unmeasured, so whether the
+    tool hands them back all together or a chapter at a time is unsettled
 
 
 ---
