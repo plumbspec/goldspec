@@ -78,6 +78,15 @@ take the library.
 `SPEC_DIR` defaults to `spec`. `--sibling` is the command-line form of the `siblings` key below,
 repeatable, and adds to any the file names.
 
+**Writing through an agent?** `goldspec --mcp` serves the gates to any agent client over the
+[Model Context Protocol](https://modelcontextprotocol.io), the open standard agent clients speak, on
+stdin and stdout. Configure your client to start it — most take it as
+`{"command": "goldspec", "args": ["--mcp"]}` — and the agent gets one tool, `gates`: the faults
+exactly as the command prints them, then what the run read. A spec with faults is a result to act
+on, not an error. It writes nothing, opens no port and needs nothing beyond goldspec itself. The
+current protocol revision and the handshake revisions before it are both served. Paired with
+`plumb mcp`, an agent checks a spec before writing the tests that cite it.
+
 ## Your conventions, in one place both forms read
 
 Adopting goldspec means adopting the **shape** — a subject is declared once, where it is written, and
