@@ -342,8 +342,9 @@ def _dangling(spec: Path, conv: Conventions, report: Report) -> None:
                     f"— write that chapter, or correct the link")
 
 
-def _enters(spec: Path, conv: Conventions) -> dict[str, set[str]]:
-    """Each flow, and the flows it enters — drawn as one of its sub-flows, or linked from it."""
+def _enters(spec: Path, conv: Conventions, drawn_only: bool = False) -> dict[str, set[str]]:
+    """Each flow, and the flows it enters — drawn as one of its sub-flows, or linked from it.
+    ``drawn_only`` leaves the links out: what remains is which chapter expands which step."""
     from goldspec import nodes as node_format
     from goldspec.review import expands
 
@@ -352,7 +353,8 @@ def _enters(spec: Path, conv: Conventions) -> dict[str, set[str]]:
     enters = {}
     for name, path in flows.items():
         text = path.read_text(encoding="utf-8")
-        entered = {n for n in re.findall(r"\]\(([^)#\s/]+\.md)(?:#[^)]*)?\)", text) if n in flows}
+        entered = set() if drawn_only else {
+            n for n in re.findall(r"\]\(([^)#\s/]+\.md)(?:#[^)]*)?\)", text) if n in flows}
         chapter = chapters[name]
         for drawn in (chapter.subflows if chapter else ()):
             entered |= {n for n, c in chapters.items() if c and n != name and expands(drawn, c)}
@@ -369,6 +371,93 @@ def _below(start: str, enters: dict[str, set[str]]) -> set[str]:
             reached.add(name)
             todo += enters[name]
     return reached
+
+
+def _in_step_order(name: str) -> list:
+    """A file name as its numbers read: `dev07-10-…` after `dev07-9-…`, as the steps run."""
+    return [(0, int(part), "") if part.isdigit() else (1, 0, part)
+            for part in re.findall(r"\d+|\D+", name)]
+
+
+def reading_order(spec: Path, conv: Conventions) -> tuple[list, list, str]:
+    """The chapters in the order to read them (`spe1-1-ur2`, `spe1-1-sr1`).
+
+    ``(rows, unreached, note)``: ``rows`` is ``(depth, file)`` from the main flow down, each
+    chapter once, beneath the flow whose step it expands — or, if no flow draws it, the nearest
+    that links it — and siblings in the order of the steps they expand: a drill-down is named for
+    its step, so its name carries that order.
+    ``unreached`` is every chapter nothing reaches from the start. ``note`` says where the start
+    came from when the corpus did not name it, and is empty when it did.
+    """
+    enters = _enters(spec, conv)
+    if not enters:
+        return [], [], ""
+    note = ""
+    start = conv.main_flow
+    if start not in enters:
+        entered = set().union(*enters.values())
+        roots = sorted(set(enters) - entered, key=_in_step_order) or sorted(enters, key=_in_step_order)
+        start = max(roots, key=lambda name: (len(_below(name, enters)), -roots.index(name)))
+        note = (f"no main_flow is named, so this starts from {start}, which reaches the most "
+                f"chapters; name it with main_flow = \"{start}\" under [conventions] in "
+                f"goldspec.toml")
+    # Each chapter sits beneath one flow. The flow that DRAWS it — whose step it expands — wins over
+    # one that only links it: a sibling linking a chapter first is a cross-reference, not where the
+    # chapter belongs. Only a flow nearer the start may be a parent, so the tree cannot loop.
+    drawn = _enters(spec, conv, drawn_only=True)
+    distance, frontier = {start: 0}, [start]
+    while frontier:
+        nearer = []
+        for name in sorted(frontier, key=_in_step_order):
+            for child in enters[name]:
+                if child not in distance:
+                    distance[child] = distance[name] + 1
+                    nearer.append(child)
+        frontier = nearer
+    children = {name: [] for name in distance}
+    for child in distance:
+        if child == start:
+            continue
+        parents = [p for p in distance if child in enters[p] and distance[p] < distance[child]]
+        parent = min(parents, key=lambda p: (child not in drawn[p], distance[p], _in_step_order(p)))
+        children[parent].append(child)
+
+    rows = []
+
+    def visit(name: str, depth: int) -> None:
+        rows.append((depth, name))
+        for child in sorted(children[name], key=_in_step_order):
+            visit(child, depth + 1)
+
+    visit(start, 0)
+    return rows, sorted(set(enters) - set(distance), key=_in_step_order), note
+
+
+def chapter_title(path: Path) -> str:
+    """A chapter's `# ` heading, as its author named it."""
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("# "):
+            return line[2:].strip()
+    return ""
+
+
+def render_reading_order(spec: Path, conv: Conventions) -> str:
+    """The tree as a reader is handed it, by the command and by the agent's tool alike."""
+    rows, unreached, note = reading_order(spec, conv)
+    if not rows:
+        return f"no chapters in {spec.name}/{conv.flow_dir}/ match {conv.flow_glob!r}\n"
+    where = spec / conv.flow_dir
+    lines = ["Read the chapters in this order: the main flow first, then each chapter beneath the "
+             "step it expands.", *(["", note] if note else []), ""]
+    for depth, name in rows:
+        title = chapter_title(where / name)
+        lines.append(f"{'  ' * depth}{name}" + (f" — {title}" if title else ""))
+    if unreached:
+        lines += ["", "unreached — nothing above draws or links these, so a reader starting at the "
+                      "top never arrives:"]
+        lines += [f"  {name}" + (f" — {t}" if (t := chapter_title(where / name)) else "")
+                  for name in unreached]
+    return "\n".join(lines) + "\n"
 
 
 def _reached(spec: Path, conv: Conventions, report: Report) -> None:

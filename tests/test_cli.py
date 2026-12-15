@@ -1178,3 +1178,62 @@ def test_prose_naming_what_the_corpus_declares_or_a_chapter_in_words_passes(tmp_
     code = main([str(_write(tmp_path, tree))])
     out = capsys.readouterr().out
     assert code == 0 and "declared nowhere" not in out, out
+
+
+# ---- the chapters in reading order --------------------------------------------------------------
+
+def _tree_lines(out: str) -> list[tuple[int, str]]:
+    """(indent, file) for each chapter line the tree prints, in order."""
+    rows = []
+    for line in out.splitlines():
+        found = re.match(r"^(\s*)(\S+\.md)\b", line)
+        if found:
+            rows.append((len(found.group(1)), found.group(2)))
+    return rows
+
+
+@pytest.mark.proves("spe1-1", depth="wiring")
+def test_the_chapters_are_handed_over_main_flow_first(tmp_path, capsys):
+    """`spe1-1-ur2`, `spe1-1-sr1` — the main flow first, each chapter beneath the flow that reaches
+    it, and a chapter nothing reaches last and said to be unreached. Sorted by spelling, the
+    drill-down `ord2-…` and the orphan `ord0-…` would both come before nothing in particular."""
+    linked = ORDERING.replace("## Nodes", "Paid for in [pay · take payment](pay-take-payment.md)."
+                                          "\n\n## Nodes")
+    tree = one_tree(**{"ord-take-an-order.md": linked, "pay-take-payment.md": PAYING,
+                       "ord0-left-behind.md": drill_down("ord0", "left behind")})
+    assert main(["--tree", str(_write(tmp_path, tree))]) == 0
+    out = capsys.readouterr().out
+    rows = _tree_lines(out)
+    assert [name for _, name in rows] == ["ord-take-an-order.md", "ord2-charge-it.md",
+                                          "pay-take-payment.md", "ord0-left-behind.md"], out
+    depth = dict((name, indent) for indent, name in rows)
+    assert depth["ord2-charge-it.md"] > depth["ord-take-an-order.md"], out
+    assert depth["pay-take-payment.md"] == depth["ord2-charge-it.md"], out
+    assert "ord · take an order" in out and "unreached" in out.split("ord0-left-behind.md")[0], out
+
+
+@pytest.mark.proves("spe1-1", depth="wiring")
+def test_with_no_main_flow_the_tree_starts_where_most_is_reached_and_says_so(tmp_path, capsys):
+    """`spe1-1-sr1` — nothing named, so the flow reaching the most is put first, and the run says it
+    chose it rather than presenting a guess as the corpus's own."""
+    tree = one_tree(**{"pay-take-payment.md": PAYING})
+    tree["spec/goldspec.toml"] = TREE.replace('main_flow = "ord-take-an-order.md"\n', "")
+    assert main(["--tree", str(_write(tmp_path, tree))]) == 0
+    out = capsys.readouterr().out
+    assert [name for _, name in _tree_lines(out)][:2] == ["ord-take-an-order.md",
+                                                         "ord2-charge-it.md"], out
+    assert "no main_flow" in out and "main_flow = \"ord-take-an-order.md\"" in out, out
+
+
+@pytest.mark.proves("spe1-1", depth="wiring")
+def test_a_chapter_sits_beneath_the_step_it_expands_not_a_sibling_that_links_it(tmp_path, capsys):
+    """`spe1-1-sr1` — found on goldspec's own spec, where `spe6-2` links `spe6-3` and printed it
+    beneath itself. `ord0-aside` sorts first and links the chapter `ord2` draws; the chapter still
+    reads beneath the main flow, because the main flow's step is what it expands."""
+    main_flow = ORDERING.replace("## Nodes", "Aside: [ord0 · aside](ord0-aside.md).\n\n## Nodes")
+    aside = drill_down("ord0", "aside").replace(
+        "## Nodes", "Charging is [ord2 · charge it](ord2-charge-it.md).\n\n## Nodes")
+    tree = one_tree(**{"ord-take-an-order.md": main_flow, "ord0-aside.md": aside})
+    assert main(["--tree", str(_write(tmp_path, tree))]) == 0
+    assert _tree_lines(capsys.readouterr().out) == [(0, "ord-take-an-order.md"),
+                                                     (2, "ord0-aside.md"), (2, "ord2-charge-it.md")]

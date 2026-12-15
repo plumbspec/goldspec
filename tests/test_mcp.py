@@ -55,8 +55,8 @@ def test_a_client_of_either_era_is_served(monkeypatch):
     answers = _serve(monkeypatch, _request(1, "server/discover"), _request(2, "tools/list"))
     assert MODERN in answers[1]["result"]["supportedVersions"]
     assert answers[1]["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["name"] == "goldspec"
-    assert [t["name"] for t in answers[2]["result"]["tools"]] == ["gates"]
-    assert "Writes nothing" in answers[2]["result"]["tools"][0]["description"]
+    assert [t["name"] for t in answers[2]["result"]["tools"]] == ["chapters", "gates"]
+    assert all("Writes nothing" in t["description"] for t in answers[2]["result"]["tools"])
 
     answers = _serve(monkeypatch,
                      {"jsonrpc": "2.0", "id": 1, "method": "initialize",
@@ -65,7 +65,7 @@ def test_a_client_of_either_era_is_served(monkeypatch):
                      {"jsonrpc": "2.0", "method": "notifications/initialized"},
                      {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
     assert answers[1]["result"]["protocolVersion"] == LEGACY
-    assert [t["name"] for t in answers[2]["result"]["tools"]] == ["gates"]
+    assert [t["name"] for t in answers[2]["result"]["tools"]] == ["chapters", "gates"]
 
     refused = _serve(monkeypatch, _request(1, "tools/list", version="1900-01-01"))[1]["error"]
     assert refused["code"] == -32022 and MODERN in refused["data"]["supported"]
@@ -172,10 +172,27 @@ def test_calls_sent_before_the_last_is_answered_run_in_the_order_sent():
 
 
 @pytest.mark.proves("spe5", depth="unit")
-def test_every_argument_of_the_gates_says_it_may_be_left_out(monkeypatch):
+def test_every_argument_of_every_tool_says_it_may_be_left_out(monkeypatch):
     """`spe5-sr12`: the common call passes nothing, so each optional argument opens by telling the
     model to leave it out and says what is checked without it."""
-    tool = _serve(monkeypatch, _request(1, "tools/list"))[1]["result"]["tools"][0]
-    assert tool["inputSchema"].get("required", []) == []
-    for name, argument in tool["inputSchema"]["properties"].items():
-        assert argument["description"].startswith("omit"), name
+    for tool in _serve(monkeypatch, _request(1, "tools/list"))[1]["result"]["tools"]:
+        assert tool["inputSchema"].get("required", []) == [], tool["name"]
+        for name, argument in tool["inputSchema"]["properties"].items():
+            assert argument["description"].startswith("omit"), (tool["name"], name)
+
+
+@pytest.mark.proves("spe1-1", depth="wiring")
+def test_an_agent_is_handed_the_chapters_in_reading_order(monkeypatch, tmp_path):
+    """`spe1-1-ur2` — the agent asks for the chapters with nothing, and is handed the order the
+    command prints, derived once."""
+    from goldspec.conventions import conventions_for
+    from goldspec.specgate import render_reading_order
+
+    from test_cli import _write, one_tree
+
+    spec = _write(tmp_path, one_tree())
+    monkeypatch.chdir(tmp_path)
+    answer = _serve(monkeypatch, _request(1, "tools/call", {"name": "chapters", "arguments": {}}))[1]
+    assert answer["result"]["isError"] is False
+    assert _text(answer).strip() == render_reading_order(spec, conventions_for(spec)).strip()
+    assert _text(answer).index("ord-take-an-order.md") < _text(answer).index("ord2-charge-it.md")

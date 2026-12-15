@@ -835,6 +835,18 @@ than lenient. Every other heading fails the section check: there is no `## Eleme
 another spec directory of the same corpus, read for what it defines and never checked. Repeat it
 for more than one; each is added to any the file names.
 
+**`goldspec --tree` prints the chapters in reading order** and checks nothing. The main flow comes
+first, and each chapter sits beneath the step it expands. A chapter only linked, never drawn, sits
+beneath the nearest flow that links it. A chapter nothing reaches is listed last, as unreached. With
+no `main_flow` named, the tree starts from the flow that reaches the most and says so. For the worked
+example:
+
+    $ goldspec --tree spec
+    Read the chapters in this order: the main flow first, then each chapter beneath the step it expands.
+
+    chapter-1-ordering.md — Chapter 1 — a customer places an order and knows it was taken
+      chapter-1.3-charging.md — Chapter 1.3 — the card is charged exactly once
+
 Run from `docs/example/`, the worked example gives:
 
     $ goldspec spec

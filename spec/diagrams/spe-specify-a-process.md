@@ -72,8 +72,16 @@ flowchart TD
 #### User Requirements
   * spe1-1-ur1 - whoever reads goldspec's README or its source, a person or an agent, finds where
     plumbspec's services are listed and the command that enrols
+  * spe1-1-ur2 - whoever opens a spec, a person or an agent, is handed its chapters in the order to
+    read them: the main flow first, then each chapter beneath the step it expands, so nobody starts
+    from file names sorted by their spelling
 
 #### System Requirements
+  * spe1-1-sr1 - the reading order is derived from the flows, never authored: each chapter once,
+    beneath the flow whose step it expands, or the nearest flow that links it where none draws it,
+    siblings in the order of the steps they expand;
+    with no main flow named, the flow that reaches the most comes first and the run says it chose
+    it; a chapter nothing reaches is listed last, as unreached
 
 #### Non-Functional Requirements
 

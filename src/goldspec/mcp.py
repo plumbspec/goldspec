@@ -42,7 +42,8 @@ PARSE_ERROR, INVALID_REQUEST, NO_SUCH_METHOD, INVALID_PARAMS = -32700, -32600, -
 UNSUPPORTED_VERSION = -32022
 
 INSTRUCTIONS = (
-    "goldspec checks a written specification against its method's gates. Call `gates` after "
+    "goldspec checks a written specification against its method's gates. Call `chapters` first, "
+    "and read the spec in the order it returns, the main flow first. Call `gates` after "
     "writing or changing a spec chapter, before writing the tests that cite it: it returns every "
     "fault with the file, the id and what to do about it, then what the run read. Faults are a "
     "result, not an error; fix them and call it again until it reports 0.")
@@ -245,7 +246,24 @@ def _gates(arguments: dict) -> tuple[str, bool]:
     return f"{printed.rstrip()}\n\nWhat the run read, and saw:\n{read}", False
 
 
+def _chapters(arguments: dict) -> tuple[str, bool]:
+    code, printed, said = _run_cli([arguments.get("spec", "spec"), "--tree"])
+    if code != 0:
+        last = said.strip().splitlines()[-1:] or ["the command exited without a word"]
+        return f"goldspec could not read {arguments.get('spec', 'spec')}: {last[0]}", True
+    return printed.rstrip(), False
+
+
 TOOLS = [
+    Tool("chapters", "List the chapters in reading order",
+         "This project's spec chapters in the order to read them: the main flow first, then each "
+         "chapter beneath the step it expands, and any chapter nothing reaches last. Call it with "
+         "no arguments before reading the spec, and read in this order, not by file name. Writes "
+         "nothing.",
+         {"spec": {"type": "string",
+                   "description": "omit to list this project's spec; give a directory only to "
+                                  "list a different one"}},
+         [], _chapters),
     Tool("gates", "Run the spec gates",
          "Run the method's gates over this project's spec; call it with no arguments. Returns "
          "every fault — the file, the id and what to do — and the count, then what the run read "
