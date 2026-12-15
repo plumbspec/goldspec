@@ -450,6 +450,8 @@ CASES: dict[str, dict[str, str]] = {
     },
     "link_to_no_flow": one_tree(**{"ord-take-an-order.md": ORDERING.replace(
         "## Nodes", "Paid for in [pay · take payment](pay-take-payment.md).\n\n## Nodes")}),
+    "named_in_prose_and_declared_nowhere": one_tree(**{"ord-take-an-order.md": ORDERING.replace(
+        "## Nodes", "As ord9 asks.\n\n## Nodes")}),
     "sibling_conventions_unreadable": {
         "spec/diagrams/chapter-1-example.md": CLEAN,
         "spec/goldspec.toml": NODE_FORMAT_ON,
@@ -631,6 +633,7 @@ EXPECTED: dict[str, str] = {
     "cited_and_declared_nowhere": "declared nowhere in spec/",
     "cited_a_requirement": "is a requirement of ch1-1, and a test cites the step",
     "link_to_no_flow": "which is not a flow in",
+    "named_in_prose_and_declared_nowhere": "ord9 is named in ord-take-an-order.md and declared nowhere",
     "sibling_conventions_unreadable": "cannot be read under its own conventions",
     "main_flow_leaves_a_flow_unreached": "is neither drawn from the main flow nor referenced",
     "main_flow_names_no_flow": "names no flow in",
@@ -1151,3 +1154,27 @@ def test_a_padded_step_drills_into_a_file_named_for_its_number_as_written(tmp_pa
             ("chapter-1-x.md", "chapter-1.3-x.md", "chapter-1.09-x.md", "chapter-1.09.2-x.md",
              "chapter-01-x.md", "chapter-01.3-x.md")] == \
         ["ch1", "ch1-3", "ch1-09", "ch1-09-2", "ch01", "ch01-3"]
+
+
+@pytest.mark.proves("spe5", depth="wiring")
+def test_an_id_in_prose_that_no_chapter_declares_is_reported(tmp_path, capsys):
+    """`spe5-ur9` — a chapter whose prose names a step, a requirement or a decision that is no
+    longer there is pointing a reader at nothing; each stale id is named, in any form an id takes."""
+    stale = "As ord9 asks, and ord1-ur9 says; see `ord-D7`.\n\n## Nodes"
+    tree = one_tree(**{"ord-take-an-order.md": ORDERING.replace("## Nodes", stale)})
+    code = main([str(_write(tmp_path, tree))])
+    out = capsys.readouterr().out
+    assert code != 0, out
+    for gone in ("ord9", "ord1-ur9", "ord-D7"):
+        assert f"{gone} is named in ord-take-an-order.md and declared nowhere" in out, (gone, out)
+
+
+@pytest.mark.proves("spe5", depth="wiring")
+def test_prose_naming_what_the_corpus_declares_or_a_chapter_in_words_passes(tmp_path, capsys):
+    """`spe5-ur9` — an id the corpus declares, a requirement's included, reads clean; and *Chapter
+    4* in words is not read, because nothing says it means a chapter of this spec."""
+    named = "As ord2 asks and ord1-ur1 says, under `ord-D1`; see Chapter 4.\n\n## Nodes"
+    tree = one_tree(**{"ord-take-an-order.md": ORDERING.replace("## Nodes", named)})
+    code = main([str(_write(tmp_path, tree))])
+    out = capsys.readouterr().out
+    assert code == 0 and "declared nowhere" not in out, out

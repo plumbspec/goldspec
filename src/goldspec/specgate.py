@@ -173,6 +173,18 @@ def _chapter_prefix(md: Path, conv: Conventions) -> str:
     return named.group(0) if named else conv.namespace
 
 
+def _named_anywhere(spec: Path, conv: Conventions) -> set:
+    """Every id a spec declares that prose may name: its subjects, and the requirements and
+    Information rows stated under its steps."""
+    from goldspec import nodes as node_format
+    named = set(declared_in_spec(spec, conv))
+    for md in _flow_files(spec, conv):
+        chapter = node_format.read(md)
+        for node in (chapter.nodes if chapter else ()):
+            named |= {r.id for r in node.requirements} | {row.row_id for row in node.rows}
+    return named
+
+
 def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None = None) -> Report:
     """Everything that needs the prose half: declaration, placement, citation, unknowns, flows.
 
@@ -259,6 +271,27 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
                 report.problems.append(
                     f"{subject} is cited by {where[0]} and declared nowhere in {spec.name}/ — a "
                     f"citation to a subject nobody wrote down reads as authoritative as any other")
+
+    # `spe5-ur9` — what a chapter's prose names, held to what the corpus declares, as a test's
+    # citation is. Only an id in this spec's namespace is read: it is the one form of reference the
+    # method prescribes, so it is the one that certainly means a chapter of this spec. *Chapter 4*
+    # in words may mean a book's. A requirement or a row may be named in prose though a test may
+    # not cite one, and a sibling may declare ids in this namespace (`spe6-2-2`), so both count.
+    known = _named_anywhere(spec, conv)
+    for other in conv.siblings:
+        from goldspec.conventions import ConfigError, conventions_for
+        try:
+            known |= _named_anywhere(Path(other), conventions_for(Path(other)))
+        except ConfigError:
+            pass  # named as a fault where the siblings are read for elements, below
+    an_id = re.compile(rf"(?<![\w/.#-])(?:{conv.namespace})(?:\d+(?:-[A-Za-z]*\d+)*|(?:-[A-Za-z]*\d+)+)"
+                       rf"(?![\w-])")
+    for md in _flow_files(spec, conv):
+        for named in sorted(dict.fromkeys(m.group(0) for m in an_id.finditer(md.read_text()))):
+            if named not in known:
+                report.problems.append(
+                    f"{named} is named in {md.name} and declared nowhere in {spec.name}/ — a "
+                    f"reader sent there finds nothing; name what is there now, or drop it")
 
 
     # `spe6-1-4` — a flow is closed and reachable from its start, which presumes it has one. Derived
