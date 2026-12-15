@@ -1,4 +1,5 @@
-"""An author writing through an agent has the gates as a tool (`spe5-ur8`, `spe5-sr11`).
+"""An author writing through an agent has the gates as a tool (`spe5-ur8`, `spe5-sr11`,
+`spe5-sr12`).
 
 Driven through ``goldspec.cli:main``, the declared entry point, in-process: the protocol's streams
 are handed in as the process's own ``sys.stdin`` and ``sys.stdout``, which is how a client meets
@@ -168,3 +169,13 @@ def test_calls_sent_before_the_last_is_answered_run_in_the_order_sent():
     writer = io.BytesIO()
     mcp.serve(tools, reader, writer, name="t", version="0", instructions="")
     assert ran == [0, *range(1, 41)], ran
+
+
+@pytest.mark.proves("spe5", depth="unit")
+def test_every_argument_of_the_gates_says_it_may_be_left_out(monkeypatch):
+    """`spe5-sr12`: the common call passes nothing, so each optional argument opens by telling the
+    model to leave it out and says what is checked without it."""
+    tool = _serve(monkeypatch, _request(1, "tools/list"))[1]["result"]["tools"][0]
+    assert tool["inputSchema"].get("required", []) == []
+    for name, argument in tool["inputSchema"]["properties"].items():
+        assert argument["description"].startswith("omit"), name
