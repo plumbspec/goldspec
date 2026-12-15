@@ -12,7 +12,12 @@ Python goldspec already runs on.
 
 Its one tool, `gates`, returns the faults exactly as `goldspec` prints them, then what the run read.
 A spec with faults is a result to act on, not an error. A spec directory that is not there comes
-back as a message saying so. The current protocol revision and the earlier handshake revisions are
+back as a message saying so.
+
+**The spec checked is the one in the folder your client has open**, so you type no path. A client
+that shares its open folders is asked for them. With several open, the first holding a `spec`
+directory is checked, and the answer names it. A client that shares none gets the folder it started
+`goldspec --mcp` in. The current protocol revision and the earlier handshake revisions are
 both served from the same command.
 
 Which tools a small model running on your own machine calls reliably is still being measured. The

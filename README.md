@@ -91,7 +91,10 @@ stdin and stdout. Configure your client to start it — most take it as
 `{"command": "goldspec", "args": ["--mcp"]}` — and the agent gets two tools. `chapters` is the
 reading order `--tree` prints, so an agent starts at the main flow rather than at whichever file name
 sorts first. `gates` is the faults exactly as the command prints them, then what the run read. A spec with faults is a result to act
-on, not an error. It writes nothing, opens no port and needs nothing beyond goldspec itself. The
+on, not an error. It writes nothing, opens no port and needs nothing beyond goldspec itself. Both tools read
+the spec of the folder your client has open, so you type no path: a client that shares its open
+folders is asked for them; with several open, the first holding a `spec` directory is read and the
+answer names it; a client that shares none gets the folder it started goldspec in. The
 current protocol revision and the handshake revisions before it are both served. Paired with
 `plumb mcp`, an agent checks a spec before writing the tests that cite it.
 
