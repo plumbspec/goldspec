@@ -110,7 +110,7 @@ def test_the_tutorial_and_the_example_define_the_same_classes():
         return set(re.findall(r"classDef\s+(\w+)", text))
 
     tutorial = classes(TUTORIAL.read_text(encoding="utf-8"))
-    example = classes((EXAMPLE / "diagrams" / "chapter-1-ordering.md").read_text(encoding="utf-8"))
+    example = classes((EXAMPLE / "chapter-1-ordering.md").read_text(encoding="utf-8"))
 
     assert tutorial and example, "one of them stopped carrying classDef lines at all"
     assert tutorial == example, (

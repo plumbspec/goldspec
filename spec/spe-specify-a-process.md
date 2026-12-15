@@ -129,6 +129,9 @@ flowchart TD
   * spe1-sr5 - every other flow is a drill-down of the step it is entered from, and its file and
     ids are named for that step — `ch1-3-…` expands `ch1-3` — so the file names alone show the tree
   * spe1-sr6 - a flow's file is named for its ids' prefix: `chapter-1.09-…` holds `ch1-09-…`
+  * spe1-sr7 - the chapters are the spec directory's own files, beside its README and conventions,
+    unless the conventions name a directory under it; a spec whose chapters sit in a directory
+    nobody named is told where they are and the two ways to fix it, and is never read from there
 
 #### Non-Functional Requirements
   * spe1-nfr1 - a flow too dense to read on one sheet has a step in it that is really a process

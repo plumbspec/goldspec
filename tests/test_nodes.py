@@ -197,7 +197,7 @@ def test_citing_another_chapters_unknown_is_not_declaring_one(tmp_path):
 
 
 def _spec(tmp_path: Path, text: str) -> Path:
-    spec = tmp_path / "spec" / "diagrams"
+    spec = tmp_path / "spec"
     spec.mkdir(parents=True)
     (spec / "chapter-1-ordering.md").write_text(text, encoding="utf-8")
     return tmp_path / "spec"
@@ -259,7 +259,7 @@ def test_the_worked_example_begins_and_ends_where_it_is_drawn_to():
     from goldspec.flowcheck import terminals
     from goldspec.nodes import mermaid_blocks
 
-    text = Path("docs/example/spec/diagrams/chapter-1-ordering.md").read_text(encoding="utf-8")
+    text = Path("docs/example/spec/chapter-1-ordering.md").read_text(encoding="utf-8")
     starts, ends = terminals("\n".join(mermaid_blocks(text)))
     assert starts == ["START"]
     assert sorted(ends) == ["DONE", "SHORT"]
@@ -529,7 +529,7 @@ CHILD = PARENT.replace("# Chapter 1 — a customer places an order",
 
 def _corpus(root, parent_text, neighbour_consumes):
     """A parent with a sub-flow, its child, and a neighbouring chapter that consumes something."""
-    flows = root / "diagrams"
+    flows = root
     flows.mkdir(parents=True)
     (flows / "chapter-1-ordering.md").write_text(parent_text, encoding="utf-8")
     (flows / "chapter-1.2-assessing.md").write_text(CHILD, encoding="utf-8")
@@ -552,8 +552,8 @@ def test_taking_the_whole_elsewhere_is_not_a_demand_for_a_part(tmp_path):
     from goldspec.review import cross_flow
 
     root = _corpus(tmp_path / "whole", PARENT, "order")
-    found = cross_flow(root / "diagrams" / "chapter-1-ordering.md",
-                       sorted((root / "diagrams").glob("*.md")))
+    found = cross_flow(root / "chapter-1-ordering.md",
+                       sorted(root.glob("chapter-*.md")))
     assert not [f for f in found if "does not declare" in f], found
 
 
@@ -566,6 +566,6 @@ def test_taking_a_part_elsewhere_is_a_demand_the_parent_must_carry(tmp_path):
     from goldspec.review import cross_flow
 
     root = _corpus(tmp_path / "part", PARENT, "order.grade")
-    found = cross_flow(root / "diagrams" / "chapter-1-ordering.md",
-                       sorted((root / "diagrams").glob("*.md")))
+    found = cross_flow(root / "chapter-1-ordering.md",
+                       sorted(root.glob("chapter-*.md")))
     assert [f for f in found if "does not declare" in f and "order.grade" in f], found

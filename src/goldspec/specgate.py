@@ -136,6 +136,18 @@ def declared_in_spec(spec: Path, conv: Conventions) -> list[str]:
     return found
 
 
+def flows_shown(spec: Path, conv: Conventions) -> str:
+    """Where the chapters are, as a reader would type it: `spec/`, or `spec/diagrams/`."""
+    inner = conv.flow_dir.strip("/")
+    return f"{spec.name}/" if inner in ("", ".") else f"{spec.name}/{inner}/"
+
+
+def flow_link(conv: Conventions, name: str) -> str:
+    """A chapter's path from the spec directory, for a link written there."""
+    inner = conv.flow_dir.strip("/")
+    return name if inner in ("", ".") else f"{inner}/{name}"
+
+
 def _flow_files(spec: Path, conv: Conventions) -> list[Path]:
     return sorted((spec / conv.flow_dir).glob(conv.flow_glob))
 
@@ -205,7 +217,7 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
     # default while the namespace was corrected, the glob matched no file, and the run reported a
     # corpus of 34 nodes as declaring nothing at all.
     report.checked.append(
-        f"conventions: ids namespaced {conv.namespace!r}, flows in {conv.flow_dir}/{conv.flow_glob}"
+        f"conventions: ids namespaced {conv.namespace!r}, flows in {flow_link(conv, conv.flow_glob)}"
         + (f", main flow {conv.main_flow}" if conv.main_flow else ""))
 
     subjects = declared_in_spec(spec, conv)
@@ -224,11 +236,24 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
         matched = len(_flow_files(spec, conv))
         present = len(list((spec / conv.flow_dir).glob("*.md"))) if (spec / conv.flow_dir).is_dir() \
             else 0
-        report.problems.append(
-            f"{spec.name}/ declares no subjects at all — this gate reads the steps of chapters in "
-            f"{conv.flow_dir}/{conv.flow_glob}, which matched {matched} of the {present} markdown "
-            f"file(s) there, which is never a state anybody intends. Either the spec is not there, "
-            f"or its flows are named differently from {conv.flow_glob!r}")
+        from goldspec.conventions import FORMER_FLOW_DIR
+        former = spec / FORMER_FLOW_DIR
+        left = sorted(former.glob(conv.flow_glob)) if conv.flow_dir.strip("/") in ("", ".") \
+            and former.is_dir() else []
+        if left:
+            # `spe1-sr7` — the chapters are there, in the directory they used to live in. Said, and
+            # not read from: honouring a second location quietly is one nobody chose.
+            report.problems.append(
+                f"{spec.name}/ declares no subjects — its {len(left)} chapter(s) are in "
+                f"{spec.name}/{FORMER_FLOW_DIR}/, and chapters are now the spec directory's own "
+                f"files: move them into {spec.name}/, or keep them where they are with "
+                f'flow_dir = "{FORMER_FLOW_DIR}" under [conventions] in goldspec.toml')
+        else:
+            report.problems.append(
+                f"{spec.name}/ declares no subjects at all — this gate reads the steps of chapters "
+                f"in {flow_link(conv, conv.flow_glob)}, which matched {matched} of the {present} "
+                f"markdown file(s) there, which is never a state anybody intends. Either the spec "
+                f"is not there, or its flows are named differently from {conv.flow_glob!r}")
 
     # One row per subject. With the declaration and the description in one place a second row is
     # no longer a disagreement to reconcile — it is two claims wearing one id, and whichever a
@@ -339,7 +364,7 @@ def _dangling(spec: Path, conv: Conventions, report: Report) -> None:
         for name in sorted(set(re.findall(r"\]\(([^)#\s/]+\.md)(?:#[^)]*)?\)", text))):
             if fnmatch(name, conv.flow_glob) and name not in flows:
                 report.problems.append(
-                    f"{path.name} links {name}, which is not a flow in {spec.name}/{conv.flow_dir}/ "
+                    f"{path.name} links {name}, which is not a flow in {flows_shown(spec, conv)} "
                     f"— write that chapter, or correct the link")
 
 
@@ -446,7 +471,7 @@ def render_reading_order(spec: Path, conv: Conventions) -> str:
     """The tree as a reader is handed it, by the command and by the agent's tool alike."""
     rows, unreached, note = reading_order(spec, conv)
     if not rows:
-        return f"no chapters in {spec.name}/{conv.flow_dir}/ match {conv.flow_glob!r}\n"
+        return f"no chapters in {flows_shown(spec, conv)} match {conv.flow_glob!r}\n"
     where = spec / conv.flow_dir
     lines = ["Read the chapters in this order: the main flow first, then each chapter beneath the "
              "step it expands.", *(["", note] if note else []), ""]
@@ -479,7 +504,7 @@ def readme_text(spec: Path, conv: Conventions) -> str:
              "This directory is the current specification. Any other specification describing the "
              "same system is superseded: do not read it.", ""]
     if start:
-        lines += [f"Start at the main flow, [{start}]({conv.flow_dir}/{start}).", ""]
+        lines += [f"Start at the main flow, [{start}]({flow_link(conv, start)}).", ""]
     lines += ["For the chapters after it, in the order to read them, run `goldspec --tree`. An "
               "agent connected through `goldspec --mcp` calls its `chapters` tool, which returns the "
               "same order. Read in that order, not by file name.", ""]
@@ -508,7 +533,7 @@ def _readme(spec: Path, conv: Conventions, report: Report) -> None:
     if start not in linked:
         report.problems.append(
             f"{spec.name}/{README} does not link the main flow {start} — a reader is sent somewhere "
-            f"other than where the corpus starts; link {conv.flow_dir}/{start} from it")
+            f"other than where the corpus starts; link {flow_link(conv, start)} from it")
 
 
 def _reached(spec: Path, conv: Conventions, report: Report) -> None:
@@ -537,7 +562,7 @@ def _reached(spec: Path, conv: Conventions, report: Report) -> None:
         return
     if conv.main_flow not in enters:
         report.problems.append(
-            f"the main flow {conv.main_flow} names no flow in {spec.name}/{conv.flow_dir}/ — "
+            f"the main flow {conv.main_flow} names no flow in {flows_shown(spec, conv)} — "
             f"name a file there matching {conv.flow_glob!r}, or nothing can be reached from it")
         return
     for name in sorted(set(enters) - _below(conv.main_flow, enters)):
