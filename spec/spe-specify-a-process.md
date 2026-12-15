@@ -24,6 +24,7 @@ flowchart TD
     MOVES[<b>spe3</b> · say what each step moves, and where it came from]:::process
     CONSTRAIN[<b>spe4</b> · give every constraint an id beside the step it constrains]:::process
     FITS{does every step<br/>still fit on a page?}:::question
+    CASES[[<b>spe7</b> · give each story the cases that show it holds<br/>▸ drills down]]:::subroutine
     GATE[<b>spe5</b> · run the gates and read what they found]:::process
     STAMP[<b>spe6</b> · stamp it]:::process
     ALTQ{another approach<br/>worth weighing?}:::question
@@ -37,7 +38,7 @@ flowchart TD
     EXISTQ -->|yes| ENT --> DRAW
     EXISTQ -->|no| DRAW
     DRAW --> STORY --> MOVES --> CONSTRAIN --> FITS
-    FITS -->|it is a page| GATE
+    FITS -->|it is a page| CASES --> GATE
     FITS -->|it is a flow| DRAW
     GATE -->|faults| STORY
     GATE -->|clean| STAMP --> ALTQ
@@ -258,6 +259,39 @@ flowchart TD
 
 ---
 
+### spe7 · give each story the cases that show it holds
+
+> **As whoever has to tell whether the code meets the spec I want each story to come with the inputs
+> that show it holds and what each must give, so that "it meets the spec" is answered by data a test
+> runs rather than by somebody's reading of the prose.**
+
+#### Information
+
+| Information | IO | Description | Required | Provenance |
+|---|---|---|---|---|
+| spe7-inf1 | In | `step` | yes | spe2 |
+| spe7-inf2 | In | `requirement` | yes | spe4 |
+| spe7-inf3 | Out | `story_case` | optional | authored |
+| spe7-inf4 | Out | `fault` | optional | derived |
+
+#### User Requirements
+  * spe7-ur1 - a story's cases are kept with the spec, as data any test in any language can read, and
+    never only inside one test's code
+  * spe7-ur2 - a case is one of the three kinds testing already names: valid, an input in a valid
+    partition and its known output; invalid, an input outside one or past a boundary and the error it
+    must give; corner, an input meeting several conditions at once, where the rules meet and the spec
+    says which wins
+
+#### System Requirements
+
+#### Non-Functional Requirements
+  * spe7-nfr1 - whether a story needs a case of each kind, and whether its partitions are the right
+    ones, is the author's judgement; nothing here decides it
+
+#### Unknowns
+
+---
+
 ### spe5 · run the gates and read what they found
 
 > **As the author I want the chapter checked before anybody reads it, so that a step I drew and
@@ -271,6 +305,7 @@ flowchart TD
 | spe5-inf2 | In | `information_row` | yes | spe3 |
 | spe5-inf3 | In | `requirement` | yes | spe4 |
 | spe5-inf4 | In | `sibling_spec` | optional | spe1-1 |
+| spe5-inf6 | In | `story_case` | optional | spe7 |
 | spe5-inf5 | Out | `fault` | yes | derived |
 
 #### User Requirements
