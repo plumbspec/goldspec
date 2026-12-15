@@ -84,9 +84,9 @@ flowchart TD
 #### System Requirements
   * spe1-1-sr1 - the reading order is derived from the flows, never authored: each chapter once,
     beneath the flow whose step it expands, or the nearest flow that links it where none draws it,
-    siblings in the order of the steps they expand;
-    with no main flow named, the flow that reaches the most comes first and the run says it chose
-    it; a chapter nothing reaches is listed last, as unreached
+    siblings in the order their parent's flow reaches the steps they expand, and a chapter only
+    linked after them; with no main flow named, the flow that reaches the most comes first and the
+    run says it chose it; a chapter nothing reaches is listed last, as unreached
   * spe1-1-sr2 - goldspec writes the README when asked and never over one already there; it links
     the main flow and sends the reader to the derived order rather than copying it, so the gate
     checks only what can go stale, that it links the flow the corpus starts from; a spec with no

@@ -400,6 +400,37 @@ def _below(start: str, enters: dict[str, set[str]]) -> set[str]:
     return reached
 
 
+def _where_drawn(spec: Path, conv: Conventions) -> dict[tuple[str, str], int]:
+    """How far into its parent's flow each drill-down's step is drawn: ``(parent, child) -> steps
+    from the start``. The order a reader meets the steps in, which ids need not follow — a step
+    added later takes the next free number wherever in the flow it is drawn."""
+    from goldspec import nodes as node_format
+    from goldspec.review import expands
+
+    flows = {p.name: node_format.read(p) for p in _flow_files(spec, conv)}
+    found = {}
+    for parent, chapter in flows.items():
+        if not chapter or not chapter.subflows:
+            continue
+        pointed = set().union(*chapter.edges.values()) if chapter.edges else set()
+        frontier = [v for v in chapter.edges if v not in pointed]
+        reached = {v: 0 for v in frontier}
+        while frontier:
+            nearer = []
+            for var in frontier:
+                for nxt in sorted(chapter.edges.get(var, ())):
+                    if nxt not in reached:
+                        reached[nxt] = reached[var] + 1
+                        nearer.append(nxt)
+            frontier = nearer
+        step_at = {chapter.var2id[v]: d for v, d in reached.items() if v in chapter.var2id}
+        for drawn in chapter.subflows:
+            for child, theirs in flows.items():
+                if theirs and child != parent and expands(drawn, theirs) and drawn in step_at:
+                    found[(parent, child)] = step_at[drawn]
+    return found
+
+
 def _in_step_order(name: str) -> list:
     """A file name as its numbers read: `dev07-10-…` after `dev07-9-…`, as the steps run."""
     return [(0, int(part), "") if part.isdigit() else (1, 0, part)
@@ -449,11 +480,15 @@ def reading_order(spec: Path, conv: Conventions) -> tuple[list, list, str]:
         parent = min(parents, key=lambda p: (child not in drawn[p], distance[p], _in_step_order(p)))
         children[parent].append(child)
 
+    # Siblings in the order the parent's flow reaches the steps they expand; a chapter the parent
+    # only links has no step of its own there, so it follows the ones it draws.
+    drawn_at = _where_drawn(spec, conv)
     rows = []
 
     def visit(name: str, depth: int) -> None:
         rows.append((depth, name))
-        for child in sorted(children[name], key=_in_step_order):
+        for child in sorted(children[name], key=lambda c: (
+                drawn_at.get((name, c), float("inf")), _in_step_order(c))):
             visit(child, depth + 1)
 
     visit(start, 0)
