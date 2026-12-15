@@ -44,6 +44,9 @@ FLOW_DIR = "."
 #: chapters are.
 FORMER_FLOW_DIR = "diagrams"
 
+#: Where each story's cases are kept, relative to the spec directory (`spe7-1-sr1`).
+DATA_DIR = "data"
+
 #: How a flow file is named.
 FLOW_GLOB = "chapter-*.md"
 
@@ -88,6 +91,8 @@ class Conventions:
     namespace: str = NAMESPACE
     flow_glob: str = FLOW_GLOB
     flow_dir: str = FLOW_DIR
+    #: Where each story's cases live, one directory per story (`spe7-1-ur1`).
+    data_dir: str = DATA_DIR
     #: Other spec directories of the same corpus — **resolved against, never checked**.
     #:
     #: A namespace spans repositories (`spe6-2-2`) and so does the element corpus: this methodology's

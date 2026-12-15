@@ -346,6 +346,7 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
     _review(spec, conv, report)
     _reached(spec, conv, report)
     _readme(spec, conv, report)
+    _cases(spec, conv, report)
     _dangling(spec, conv, report)
     return report
 
@@ -475,9 +476,13 @@ def render_reading_order(spec: Path, conv: Conventions) -> str:
     where = spec / conv.flow_dir
     lines = ["Read the chapters in this order: the main flow first, then each chapter beneath the "
              "step it expands.", *(["", note] if note else []), ""]
+    counts = case_counts(spec, conv)
+    any_cases = any(sum(c.values()) for c in counts.values())
     for depth, name in rows:
         title = chapter_title(where / name)
-        lines.append(f"{'  ' * depth}{name}" + (f" — {title}" if title else ""))
+        held = (" · " + " · ".join(f"{n} {kind}" for kind, n in counts[name].items())
+                if any_cases else "")
+        lines.append(f"{'  ' * depth}{name}" + (f" — {title}" if title else "") + held)
     if unreached:
         lines += ["", "unreached — nothing above draws or links these, so a reader starting at the "
                       "top never arrives:"]
@@ -534,6 +539,70 @@ def _readme(spec: Path, conv: Conventions, report: Report) -> None:
         report.problems.append(
             f"{spec.name}/{README} does not link the main flow {start} — a reader is sent somewhere "
             f"other than where the corpus starts; link {flow_link(conv, start)} from it")
+
+
+def _steps_by_chapter(spec: Path, conv: Conventions) -> dict[str, list[str]]:
+    """Each chapter's file name, and the ids of the steps it declares."""
+    from goldspec import nodes as node_format
+
+    found = {}
+    for md in _flow_files(spec, conv):
+        chapter = node_format.read(md)
+        found[md.name] = [node.id for node in (chapter.nodes if chapter else ())]
+    return found
+
+
+def _cases(spec: Path, conv: Conventions, report: Report) -> None:
+    """`spe7-3` — a case points at a story that exists, names its kind, and says what it must give.
+    Which stories carry cases, and of which kinds, is observed and never failed."""
+    from goldspec.cases import KINDS, all_cases
+
+    steps = [step for ids in _steps_by_chapter(spec, conv).values() for step in ids]
+    cases = all_cases(spec, conv)
+    where = f"{conv.data_dir.strip('/')}/"
+    for story, held in cases.items():
+        if story not in steps:
+            report.problems.append(
+                f"{where}{story}/ holds cases for {story}, which no chapter declares — a case for a "
+                f"story nobody wrote down checks nothing; rename the directory for the story it "
+                f"is for, or remove it")
+            continue
+        for case in held:
+            if case.kind not in KINDS:
+                report.problems.append(
+                    f"{where}{story}/{case.name}/ opens with no kind — name a case "
+                    f"{', '.join(k + '-…' for k in KINDS)}, for what kind of input it is")
+            elif case.expect is None:
+                report.problems.append(
+                    f"{where}{story}/{case.name}/ carries no expect — a case says what it must "
+                    f"give: the output of a valid or corner case, the error of an invalid one")
+
+    # `spe7-3-ur3`. One line for the corpus and one per story that has some kinds and not others:
+    # a list of every story with none would bury the one a reader can act on.
+    carrying = [story for story in steps if cases.get(story)]
+    lines = [f"{len(carrying)} of {len(steps)} stories carry cases in {spec.name}/{where}"]
+    for story in carrying:
+        kinds = {case.kind for case in cases[story]}
+        missing = [kind for kind in KINDS if kind not in kinds]
+        if missing:
+            lines.append(f"  {story} has no {' and no '.join(missing)} case")
+    report.checked.append(
+        f"{spec.name}/: {len(lines)} observation(s) — whether a story needs a case of each kind is "
+        f"the author's judgement, so this is read and never gated")
+    report.checked += [f"  {line.strip()}" if not line.startswith("  ") else f"    {line.strip()}"
+                       for line in lines]
+
+
+def case_counts(spec: Path, conv: Conventions) -> dict[str, dict[str, int]]:
+    """`spe7-4` — each chapter's cases by kind, counting what is written and never what passed."""
+    from goldspec.cases import KINDS, all_cases
+
+    cases = all_cases(spec, conv)
+    counts = {}
+    for chapter, ids in _steps_by_chapter(spec, conv).items():
+        held = [case for step in ids for case in cases.get(step, ())]
+        counts[chapter] = {kind: sum(case.kind == kind for case in held) for kind in KINDS}
+    return counts
 
 
 def _reached(spec: Path, conv: Conventions, report: Report) -> None:
