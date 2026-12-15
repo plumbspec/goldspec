@@ -185,9 +185,9 @@ def nodes_case(text: str, with_neighbour: bool = True) -> dict:
     `with_neighbour=False` drops the sibling and leaves the import naming a home that does not
     exist, which is its own fault class.
     """
-    tree = {"spec/diagrams/chapter-1-example.md": text, "spec/goldspec.toml": NODE_FORMAT_ON}
+    tree = {"spec/chapter-1-example.md": text, "spec/goldspec.toml": NODE_FORMAT_ON}
     if with_neighbour:
-        tree["neighbour/diagrams/chapter-3-people.md"] = NEIGHBOUR
+        tree["neighbour/chapter-3-people.md"] = NEIGHBOUR
     return tree
 
 #: A parent whose `ch1-2` drills down, and the chapter that expands it. The cross-flow checks
@@ -323,12 +323,12 @@ flowchart TD
 
 def subflow_case(parent: str = PARENT, child: str = CHILD, neighbour: str = None) -> dict:
     """A parent, the chapter it drills into, and optionally a third that reads what the child makes."""
-    tree = {"spec/diagrams/chapter-1-example.md": parent,
-            "spec/diagrams/chapter-1.2-charging.md": child,
+    tree = {"spec/chapter-1-example.md": parent,
+            "spec/chapter-1.2-charging.md": child,
             "spec/goldspec.toml": NODE_FORMAT_ON,
-            "neighbour/diagrams/chapter-3-people.md": NEIGHBOUR}
+            "neighbour/chapter-3-people.md": NEIGHBOUR}
     if neighbour is not None:
-        tree["spec/diagrams/chapter-2-ledger.md"] = neighbour
+        tree["spec/chapter-2-ledger.md"] = neighbour
     return tree
 
 
@@ -373,14 +373,14 @@ TREE = '[conventions]\nnamespace = "(?:ord|pay)"\nflow_glob = "*-*.md"\nmain_flo
 def one_tree(**extra: str) -> dict:
     """A main flow and the one chapter its `ord2` drills into, plus whatever a case adds."""
     return {"spec/goldspec.toml": TREE,
-            "spec/diagrams/ord-take-an-order.md": ORDERING,
-            "spec/diagrams/ord2-charge-it.md": drill_down("ord2", "charge it"),
-            **{f"spec/diagrams/{name}": text for name, text in extra.items()}}
+            "spec/ord-take-an-order.md": ORDERING,
+            "spec/ord2-charge-it.md": drill_down("ord2", "charge it"),
+            **{f"spec/{name}": text for name, text in extra.items()}}
 
 
 CASES: dict[str, dict[str, str]] = {
     "clean": {
-        "spec/diagrams/chapter-1-example.md": CLEAN,
+        "spec/chapter-1-example.md": CLEAN,
     },
     "main_flow_leaves_a_flow_unreached": one_tree(**{"pay-take-payment.md": PAYING}),
     "main_flow_names_no_flow": {**one_tree(),
@@ -388,7 +388,7 @@ CASES: dict[str, dict[str, str]] = {
     "flow_without_a_start": {
         # A and B point at each other, so neither is a start; C is reached and reaches nothing,
         # so an end exists and only the start is missing.
-        "spec/diagrams/chapter-1-example.md":
+        "spec/chapter-1-example.md":
             CLEAN.replace("""    START([START]):::terminal
     TAKE[ch1-1 take the order]:::process
     CHARGE[ch1-2 charge once]:::process
@@ -397,7 +397,7 @@ CASES: dict[str, dict[str, str]] = {
                           "    A[a] --> B[b]\n    B --> A\n    B --> C[c]"),
     },
     "flow_without_an_end": {
-        "spec/diagrams/chapter-1-example.md":
+        "spec/chapter-1-example.md":
             CLEAN.replace("""    START([START]):::terminal
     TAKE[ch1-1 take the order]:::process
     CHARGE[ch1-2 charge once]:::process
@@ -407,19 +407,19 @@ CASES: dict[str, dict[str, str]] = {
     },
     "no_subjects": {
         # A flow directory with nothing the glob matches: the gate refuses to read this as a pass.
-        "spec/diagrams/notes.md": "not a chapter, and not matched by chapter-*.md\n",
+        "spec/notes.md": "not a chapter, and not matched by chapter-*.md\n",
     },
     "rendering": {
-        "spec/diagrams/chapter-1-example.md":
+        "spec/chapter-1-example.md":
             CLEAN.replace("TAKE[ch1-1 take the order]:::process",
                           "TAKE[ch1-1 take the order]:::nosuchclass"),
     },
     "bare_delimiter": {
-        "spec/diagrams/chapter-1-example.md":
+        "spec/chapter-1-example.md":
             CLEAN.replace("TAKE[ch1-1 take the order]", "TAKE[ch1-1 take the order (once)]"),
     },
     "classdef_without_colour": {
-        "spec/diagrams/chapter-1-example.md":
+        "spec/chapter-1-example.md":
             CLEAN.replace("    TAKE[ch1-1 take the order]:::process",
                           "    TAKE[ch1-1 take the order]:::process\n"
                           "    classDef process fill:#e9eef5,stroke:#2a78d6;"),
@@ -442,36 +442,39 @@ CASES: dict[str, dict[str, str]] = {
         neighbour=LEDGER.replace("| ch2-1-inf1 | In | `reference` | yes | authored |",
                                  "| ch2-1-inf1 | In | `charge` | yes | authored |")),
     "subject_declared_twice": {
-        "spec/diagrams/chapter-1-example.md": CLEAN,
-        "spec/diagrams/chapter-1.9-again.md": CLEAN.replace(
+        "spec/chapter-1-example.md": CLEAN,
+        "spec/chapter-1.9-again.md": CLEAN.replace(
             "# Chapter 1 — a customer places an order", "# Chapter 1.9 — the same ids again"),
         "spec/goldspec.toml": NODE_FORMAT_ON,
-        "neighbour/diagrams/chapter-3-people.md": NEIGHBOUR,
+        "neighbour/chapter-3-people.md": NEIGHBOUR,
     },
     "link_to_no_flow": one_tree(**{"ord-take-an-order.md": ORDERING.replace(
         "## Nodes", "Paid for in [pay · take payment](pay-take-payment.md).\n\n## Nodes")}),
+    "chapters_left_in_the_former_directory": {
+        "spec/goldspec.toml": TREE, "spec/diagrams/ord-take-an-order.md": ORDERING,
+        "spec/diagrams/ord2-charge-it.md": drill_down("ord2", "charge it")},
     "readme_does_not_link_the_main_flow": {
-        **one_tree(), "spec/README.md": "# Spec\n\nStart at [it](diagrams/ord2-charge-it.md).\n"},
+        **one_tree(), "spec/README.md": "# Spec\n\nStart at [it](ord2-charge-it.md).\n"},
     "named_in_prose_and_declared_nowhere": one_tree(**{"ord-take-an-order.md": ORDERING.replace(
         "## Nodes", "As ord9 asks.\n\n## Nodes")}),
     "sibling_conventions_unreadable": {
-        "spec/diagrams/chapter-1-example.md": CLEAN,
+        "spec/chapter-1-example.md": CLEAN,
         "spec/goldspec.toml": NODE_FORMAT_ON,
         "neighbour/goldspec.toml": '[conventions]\nflows = "story-*.md"\n',
-        "neighbour/diagrams/chapter-3-people.md": NEIGHBOUR,
+        "neighbour/chapter-3-people.md": NEIGHBOUR,
     },
     "cited_a_requirement": {
-        "spec/diagrams/chapter-1-example.md": CLEAN,
+        "spec/chapter-1-example.md": CLEAN,
         "spec/goldspec.toml": NODE_FORMAT_ON,
-        "neighbour/diagrams/chapter-3-people.md": NEIGHBOUR,
+        "neighbour/chapter-3-people.md": NEIGHBOUR,
         "tests/test_something.py": (
             "import pytest\n\n\n"
             "@pytest.mark.proves(\"ch1-1-ur1\")\ndef test_a_requirement_rather_than_its_step():\n    pass\n"),
     },
     "cited_and_declared_nowhere": {
-        "spec/diagrams/chapter-1-example.md": CLEAN,
+        "spec/chapter-1-example.md": CLEAN,
         "spec/goldspec.toml": NODE_FORMAT_ON,
-        "neighbour/diagrams/chapter-3-people.md": NEIGHBOUR,
+        "neighbour/chapter-3-people.md": NEIGHBOUR,
         "tests/test_something.py": (
             "import pytest\n\n\n"
             "@pytest.mark.proves(\"ch1-9\")\ndef test_a_subject_nobody_wrote_down():\n    pass\n"),
@@ -635,6 +638,7 @@ EXPECTED: dict[str, str] = {
     "cited_and_declared_nowhere": "declared nowhere in spec/",
     "cited_a_requirement": "is a requirement of ch1-1, and a test cites the step",
     "link_to_no_flow": "which is not a flow in",
+    "chapters_left_in_the_former_directory": "move them into spec/, or keep them where they are",
     "readme_does_not_link_the_main_flow": "README.md does not link the main flow",
     "named_in_prose_and_declared_nowhere": "ord9 is named in ord-take-an-order.md and declared nowhere",
     "sibling_conventions_unreadable": "cannot be read under its own conventions",
@@ -889,7 +893,7 @@ def test_a_flow_is_named_for_the_step_it_expands(tmp_path, capsys):
     assert code == 0, out
 
     stray = {k: v for k, v in one_tree().items() if not k.endswith("ord2-charge-it.md")}
-    stray["spec/diagrams/pay-charge-it.md"] = drill_down("pay", "charge it")
+    stray["spec/pay-charge-it.md"] = drill_down("pay", "charge it")
     code = main([str(_write(tmp_path / "stray", stray))])
     out = capsys.readouterr().out
     assert code != 0 and "ord-take-an-order.md#ord2 is drawn as a sub-flow and no chapter expands it" in out, out
@@ -944,8 +948,8 @@ def test_a_chapter_three_levels_down_is_held_to_its_whole_number(tmp_path, capsy
     deep = (CLEAN.replace("# Chapter 1 — a customer places an order", "# Chapter 1.2.2 — deeper")
             .replace("ch1-D1", "ch1-2-2-D1").replace("ch1-1", "ch1-2-9").replace("ch1-2", "ch1-2-8")
             .replace("ch1-2-8-9", "ch1-2-9"))
-    tree = {"spec/diagrams/chapter-1-example.md": CLEAN,
-            "spec/diagrams/chapter-1.2.2-deeper.md": deep}
+    tree = {"spec/chapter-1-example.md": CLEAN,
+            "spec/chapter-1.2.2-deeper.md": deep}
     code = main([str(_write(tmp_path, tree))])
     out = capsys.readouterr().out
     assert code != 0 and "expected ch1-2-2-<n>" in out, out
@@ -956,7 +960,7 @@ def test_a_misnumbered_file_is_reported_as_misnumbered_and_nothing_else(tmp_path
     """`spe5-ur1` — a fault says what to do about it. A chapter whose file name carries the wrong
     number has steps that are drawn and connected; telling the reader they are not in the flow sends
     them to the diagram, and the namespace fault is the one that names the fix — either side."""
-    tree = {"spec/diagrams/chapter-2-example.md": CLEAN}
+    tree = {"spec/chapter-2-example.md": CLEAN}
     code = main([str(_write(tmp_path, tree))])
     out = capsys.readouterr().out
     assert code != 0 and "expected ch2-<n>" in out and "or the file name" in out, out
@@ -975,7 +979,7 @@ def test_a_requirement_in_a_dash_or_numbered_bullet_is_named_not_skipped(tmp_pat
     """`spe5-sr04` — a requirement written as `- id - …` or `1. id - …`, the way most documents
     being converted already write them, is named as unread rather than silently dropped."""
     for bullet in ("  - ch1-1-ur1 - ", "1. ch1-1-ur1 - "):
-        tree = {"spec/diagrams/chapter-1-example.md": CLEAN.replace("  * ch1-1-ur1 - ", bullet)}
+        tree = {"spec/chapter-1-example.md": CLEAN.replace("  * ch1-1-ur1 - ", bullet)}
         code = main([str(_write(tmp_path / bullet.strip()[0], tree))])
         out = capsys.readouterr().out
         assert code != 0 and "ch1-1-ur1" in out and "shape nothing reads" in out, (bullet, out)
@@ -996,7 +1000,7 @@ def test_a_link_to_a_chapter_nobody_wrote_is_reported(tmp_path, capsys):
 def test_a_parameter_is_never_the_end_of_a_flow_whatever_its_style(tmp_path, capsys):
     """A parameter hangs off the step it tunes; it is not where the flow arrives. Drawn without its
     `:::parameter` class it was counted as an ending, so a flow that never ended passed."""
-    tree = {"spec/diagrams/chapter-1-example.md": CLEAN.replace(
+    tree = {"spec/chapter-1-example.md": CLEAN.replace(
         """    START([START]):::terminal
     TAKE[ch1-1 take the order]:::process
     CHARGE[ch1-2 charge once]:::process
@@ -1014,10 +1018,10 @@ def test_a_sibling_is_read_under_its_own_conventions(tmp_path, capsys):
     `story-*.md` is read under its own file, not under this spec's `chapter-*.md`, so what this
     spec hands it is seen to be taken there."""
     takes_the_charge = (NEIGHBOUR.replace("`enquiry` | yes | authored", "`charge` | yes | authored"))
-    tree = {"spec/diagrams/chapter-1-example.md": CLEAN,
+    tree = {"spec/chapter-1-example.md": CLEAN,
             "spec/goldspec.toml": '[conventions]\nsiblings = ["../neighbour"]\n',
             "neighbour/goldspec.toml": '[conventions]\nflow_glob = "story-*.md"\n',
-            "neighbour/diagrams/story-3-people.md": takes_the_charge}
+            "neighbour/story-3-people.md": takes_the_charge}
     spec = _write(tmp_path, tree)
     code = main([str(spec)])
     said = capsys.readouterr()
@@ -1143,8 +1147,8 @@ def test_a_padded_step_drills_into_a_file_named_for_its_number_as_written(tmp_pa
     """`spe1-sr6` — a file is named for its ids' prefix. Ten steps are `ch1-01` … `ch1-10`, and
     step `ch1-09` drills into `chapter-1.09-….md`, whose steps are `ch1-09-1`, …."""
     tree = {"spec/goldspec.toml": '[conventions]\nmain_flow = "chapter-1-ten-steps.md"\n',
-            "spec/diagrams/chapter-1-ten-steps.md": _numbered_flow(10, drawn=9),
-            "spec/diagrams/chapter-1.09-step-nine.md": drill_down("ch1-09", "step nine")}
+            "spec/chapter-1-ten-steps.md": _numbered_flow(10, drawn=9),
+            "spec/chapter-1.09-step-nine.md": drill_down("ch1-09", "step nine")}
     code = main([str(_write(tmp_path / "padded", tree))])
     out = capsys.readouterr().out
     assert code == 0, out
@@ -1261,7 +1265,7 @@ def test_the_readme_goldspec_writes_says_where_to_start_and_what_is_current(tmp_
     spec = _write(tmp_path, one_tree())
     assert main(["--readme", str(spec)]) == 0
     readme = (spec / "README.md").read_text()
-    assert "(diagrams/ord-take-an-order.md)" in readme and "(goldspec.toml)" in readme, readme
+    assert "(ord-take-an-order.md)" in readme and "(goldspec.toml)" in readme, readme
     assert "superseded" in readme and "goldspec --tree" in readme and "`chapters`" in readme
     assert "ord2-charge-it.md" not in readme, "the order is derived, never copied"
 
@@ -1284,3 +1288,35 @@ def test_a_readme_that_does_not_link_the_main_flow_is_a_fault(tmp_path, capsys):
     code = main([str(_write(tmp_path, tree))])
     out = capsys.readouterr().out
     assert code != 0 and "README.md does not link the main flow ord-take-an-order.md" in out, out
+
+
+# ---- where the chapters live ----------------------------------------------------------------------
+
+@pytest.mark.proves("spe1", depth="wiring")
+def test_the_chapters_are_the_spec_directorys_own_files(tmp_path, capsys):
+    """`spe1-sr7` — beside the README and the conventions, with no directory of their own."""
+    tree = {f"spec/{name.split('/')[-1]}": text for name, text in one_tree().items()}
+    assert main([str(_write(tmp_path, tree))]) == 0
+    assert "2 of 2 chapter(s)" in capsys.readouterr().err
+
+
+@pytest.mark.proves("spe1", depth="wiring")
+def test_chapters_left_in_a_directory_nobody_named_are_found_and_not_read(tmp_path, capsys):
+    """`spe1-sr7` — a corpus from before the move is told where its chapters are and both fixes,
+    and nothing is read from there: a second location honoured quietly is one nobody chose."""
+    tree = {name.replace("spec/", "spec/diagrams/") if name.endswith(".md") else name: text
+            for name, text in one_tree().items()}
+    code = main([str(_write(tmp_path, tree))])
+    out = capsys.readouterr().out
+    assert code != 0, out
+    assert "spec/diagrams/" in out and "move them into spec/" in out, out
+    assert 'flow_dir = "diagrams"' in out, out
+
+
+@pytest.mark.proves("spe1", depth="wiring")
+def test_a_corpus_that_names_its_directory_is_read_from_it(tmp_path, capsys):
+    """`spe1-sr7` — keeping `diagrams/` is one line, and then it is simply where the chapters are."""
+    tree = {name.replace("spec/", "spec/diagrams/") if name.endswith(".md") else name: text
+            for name, text in one_tree().items()}
+    tree["spec/goldspec.toml"] = TREE + 'flow_dir = "diagrams"\n'
+    assert main([str(_write(tmp_path, tree))]) == 0

@@ -9,7 +9,7 @@ and a drill-down for each step that is itself a process.**
     └── chapter-1.3-charging.md      step ch1-3, charging, is a process of its own: ch1-3-1 …
 
 Both ship in [`docs/example/`](example/), with
-[`chapter-1-ordering.md`](example/spec/diagrams/chapter-1-ordering.md) named as the main flow,
+[`chapter-1-ordering.md`](example/spec/chapter-1-ordering.md) named as the main flow,
 and goldspec's own test suite runs the gate over them on every run, so what you read here is what
 the gate accepts. A second chapter is a drill-down of a step, or a process this one links to (§2);
 never a second top-level flow beside the first.
@@ -22,7 +22,7 @@ meet it.
 You need `goldspec` installed — it runs on Python 3.9 or later — and a directory. Nothing else: no
 project, no test suite, and your own work need not be in Python.
 
-    mkdir -p spec/diagrams
+    mkdir -p spec
 
 A spec is markdown a person reads. There is no vocabulary to import and no module a runner has to
 collect.
@@ -109,8 +109,8 @@ reader knows to follow it. **A drill-down of a drill-down keeps every number**, 
 list in order.
 
 The worked example carries one: step `ch1-3` of
-[`chapter-1-ordering.md`](example/spec/diagrams/chapter-1-ordering.md) drills into
-[`chapter-1.3-charging.md`](example/spec/diagrams/chapter-1.3-charging.md). Its other steps are
+[`chapter-1-ordering.md`](example/spec/chapter-1-ordering.md) drills into
+[`chapter-1.3-charging.md`](example/spec/chapter-1.3-charging.md). Its other steps are
 plain actions, because they did not need one.
 
 **A sub-chapter carries all the same sections.** It is a flow like any other; nothing about it is
@@ -187,12 +187,12 @@ is the sprawl this rule is there to prevent.
 
   **The linked chapter must exist when the link does.** A link to a file named like a flow that is
   not in the flow directory is a fault — `chapter-1-ordering.md links chapter-1.5.3-billing.md,
-  which is not a flow in spec/diagrams/` — so write the hand-off chapter first, or add the link in
+  which is not a flow in spec/` — so write the hand-off chapter first, or add the link in
   the same edit that creates it.
 
   **Where the other process already has a spec of its own** — another team's, in its own namespace
   — link into theirs rather than writing a second one, with a relative path:
-  `[billing](../../billing/spec/diagrams/chapter-1-billing.md)`. Declare that spec under
+  `[billing](../../billing/spec/chapter-1-billing.md)`. Declare that spec under
   `siblings` (§11), and the run reads what its chapters take, so what you hand over stops being
   listed as an observation (§9); it never checks them. A link carrying a path is **not followed**:
   it neither reaches a flow nor is checked for existence, so a wrong path is caught by nobody. A
@@ -402,7 +402,7 @@ on the Description cell, by the rule in §4, so the two files have to spell a th
 
 **Everything in the child is prefixed by the parent's node id**, and nothing about the child is
 abbreviated — same sections, same legend, same stamp. The worked example's
-[`chapter-1.3-charging.md`](example/spec/diagrams/chapter-1.3-charging.md) is one, and this is
+[`chapter-1.3-charging.md`](example/spec/chapter-1.3-charging.md) is one, and this is
 how its names line up with the parent's:
 
 | in the parent | in the child `chapter-1.3-charging.md` |
@@ -426,7 +426,7 @@ and a title that disagrees with the parent's node text is a thing only a reader 
 **Node labels may carry markup, and usually should.** The snippets on this page are written plainly
 so the shape is visible, but real labels get long: `<b>ch1-1</b>` sets the id off from the text and
 `<br/>` wraps a label that would otherwise stretch the diagram into one very wide row. The
-[worked example](example/spec/diagrams/chapter-1-ordering.md) does both. Nothing is checked here —
+[worked example](example/spec/chapter-1-ordering.md) does both. Nothing is checked here —
 it is the legibility rule again, applied to the drawing.
 
 ---
@@ -573,7 +573,7 @@ under it:
     ---
 
 That is the normal state of a chapter somebody is still writing, and the [worked
-example](example/spec/diagrams/chapter-1-ordering.md) carries three of them.
+example](example/spec/chapter-1-ordering.md) carries three of them.
 
 **Parameters and decisions live at the foot of the node they constrain.** There is no
 `## Parameters` section and no `## Decisions` section — adding one fails the section-set check, and
@@ -711,7 +711,7 @@ for the glossary should never have to hunt for it.
 
 ### A whole chapter, to copy
 
-Every part above in one file, with one node. Save it as `spec/diagrams/chapter-1-<process>.md`
+Every part above in one file, with one node. Save it as `spec/chapter-1-<process>.md`
 and it passes the gate as it stands — the one thing the run says about it is an observation that
 nothing takes `what it leaves`. Then replace every placeholder: the stamp's date, the
 angle-bracketed text (the diagram's `<b>` is markup and stays), the diagram's labels, the step's
@@ -860,7 +860,7 @@ Run from `docs/example/`, the worked example gives:
 
     $ goldspec spec
     goldspec: conventions from goldspec.toml
-    goldspec: conventions: ids namespaced 'ch', flows in diagrams/chapter-*.md, main flow chapter-1-ordering.md
+    goldspec: conventions: ids namespaced 'ch', flows in chapter-*.md, main flow chapter-1-ordering.md
     goldspec: 14 subject(s) declared in spec/
     goldspec: 0 cited id(s) read from .
     goldspec: 2 process flow(s) render
@@ -1087,11 +1087,17 @@ siblings  = ["../shared/spec"] # more of this corpus, read for what it defines, 
 main_flow = "story-1-orders.md" # the flow the corpus starts from, by file name in flow_dir — §2
 ```
 
-Every key is optional, and the defaults are our habits: `namespace = "ch"`, `flow_dir = "diagrams"`,
+Every key is optional, and the defaults are our habits: `namespace = "ch"`, `flow_dir = "."` (the spec directory itself),
 `flow_glob = "chapter-*.md"`, no siblings, and no main flow named — so reachability is not
 checked until you name one. A project that took all of them writes no file at all. Those five keys
 are the whole set: any other key under `[conventions]` stops the run with exit `2` and the list of
 keys this version reads, rather than being ignored.
+
+**Chapters used to live in `spec/diagrams/`.** They are now the spec directory's own files, beside
+its README and `goldspec.toml`. A spec whose chapters are still in `spec/diagrams/` fails with
+*declares no subjects*, naming where they are and the two fixes. Either move them up into `spec/`
+(their links to one another are bare file names, so they keep working), or keep them where they are
+with `flow_dir = "diagrams"`. goldspec never reads them from there unasked.
 
 **Write only what differs.** A key restating a default is a copy, and it will not rot at the same
 rate as the original — if a default ever moves, your file silently disagrees with it. The
@@ -1139,7 +1145,7 @@ two gates over one spec that disagree.
 
 Put it **inside the spec directory** if one repository holds more than one spec — a file beside it
 is found for every spec directory next to it, which is right for a project with one spec and wrong
-for a project with two. A `goldspec.toml` anywhere else, `spec/diagrams/` included, is not read and
+for a project with two. A `goldspec.toml` anywhere else, a directory of chapters under the spec included, is not read and
 nothing reports that: a directory with no file and a project that took every default are the same
 thing to the gate. The run's first line is what separates them, which is why it prints on clean
 runs too.
@@ -1236,7 +1242,7 @@ converted and what it retired *is* the change.
 
 ## Where to go next
 
-- **[The worked example](example/spec/diagrams/chapter-1-ordering.md)** — the chapter above and
+- **[The worked example](example/spec/chapter-1-ordering.md)** — the chapter above and
   its drill-down, shipped in a spec directory you can copy and run `goldspec` against.
 - **[Plumb](https://plumbspec.org/)** — derives whether a story is actually proven by a test run.
   goldspec checks that what you wrote down is coherent; Plumb checks that the code honours it.

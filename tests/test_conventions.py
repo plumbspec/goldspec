@@ -77,7 +77,7 @@ flowchart TD
 
 
 def _foreign_spec(root: Path) -> Path:
-    chapter = root / "spec" / "diagrams" / "chapter-1-example.md"
+    chapter = root / "spec" / "chapter-1-example.md"
     chapter.parent.mkdir(parents=True, exist_ok=True)
     chapter.write_text(FOREIGN, encoding="utf-8")
     return root / "spec"
@@ -356,14 +356,14 @@ def test_a_sibling_spec_is_actually_read(tmp_path):
     from goldspec import check_spec_directory
     from goldspec.conventions import Conventions
 
-    here = Path(__file__).resolve().parent.parent / "docs/example/spec/diagrams"
+    here = Path(__file__).resolve().parent.parent / "docs/example/spec"
     base = (here / "chapter-1-ordering.md").read_text(encoding="utf-8")
 
-    mine = tmp_path / "mine" / "diagrams"
+    mine = tmp_path / "mine"
     mine.mkdir(parents=True)
     (mine / "chapter-1-ordering.md").write_text(base, encoding="utf-8")
 
-    theirs = tmp_path / "theirs" / "diagrams"
+    theirs = tmp_path / "theirs"
     theirs.mkdir(parents=True)
     # A neighbour that plainly consumes what chapter 1 leaves with.
     (theirs / "chapter-9-fulfilment.md").write_text(
@@ -393,7 +393,7 @@ def test_the_padding_check_runs_under_a_projects_own_conventions(tmp_path):
     from goldspec import check_spec_directory
     from goldspec.conventions import Conventions
 
-    here = Path(__file__).resolve().parent.parent / "docs/example/spec/diagrams"
+    here = Path(__file__).resolve().parent.parent / "docs/example/spec"
     base = (here / "chapter-1-ordering.md").read_text(encoding="utf-8")
     mixed = base.replace("ch1-1-ur2 -", "ch1-1-ur02 -")
 

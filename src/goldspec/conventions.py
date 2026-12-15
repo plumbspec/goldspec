@@ -35,8 +35,14 @@ from pathlib import Path
 #: The prefix every story id carries — ``ch`` here, ``REQ`` or ``op`` elsewhere.
 NAMESPACE = "ch"
 
-#: Where the process flows live, relative to the spec directory.
-FLOW_DIR = "diagrams"
+#: Where the process flows live, relative to the spec directory: the spec directory itself, beside
+#: its README and conventions (`spe1-sr7`). A corpus keeping them in a directory under it names it.
+FLOW_DIR = "."
+
+#: Where chapters lived before they were the spec directory's own files. Never read from unless a
+#: corpus names it as ``flow_dir``; looked at only to tell a corpus that has not moved where its
+#: chapters are.
+FORMER_FLOW_DIR = "diagrams"
 
 #: How a flow file is named.
 FLOW_GLOB = "chapter-*.md"
@@ -105,8 +111,8 @@ class Conventions:
 def find_config(spec: Path) -> Path | None:
     """Where a project's ``goldspec.toml`` is, or ``None``.
 
-    Two places, in order: inside the spec directory, then beside it. Not *beside the chapters* —
-    a file in ``spec/diagrams/`` is never looked at, which said aloud is the point: two locations
+    Two places, in order: inside the spec directory, then beside it. Not *beside the chapters*
+    where a corpus keeps them in a directory of their own — a file there is never looked at, which said aloud is the point: two locations
     can be checked by eye, and a third that nearly works is worse than either. Deliberately not a
     walk to the filesystem root — an upward search finds a file the adopter did not write, in a
     parent directory they may not own, and reports its conventions as theirs. Two locations can be

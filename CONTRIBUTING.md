@@ -15,7 +15,7 @@ floor.
 ## Ground rules
 
 - **The spec is the authority.** `spec/` is goldspec's own gold-spec, starting from
-  `spec/diagrams/spe-specify-a-process.md`. A change to what the gate does lands with the story it
+  `spec/spe-specify-a-process.md`. A change to what the gate does lands with the story it
   serves and the test that proves it.
 - **The method is gated by itself.** goldspec's spec passes its own gate. A rule the gate would
   fail goldspec's spec on is a rule to fix in the spec or in the gate, never to exempt.

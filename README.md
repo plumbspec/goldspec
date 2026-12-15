@@ -112,7 +112,7 @@ main_flow = "story-1-orders.md"  # the one flow the corpus starts from; every fl
 ```
 
 Those five keys are the whole set — shown here with values that differ from the defaults
-(`ch`, `diagrams`, `chapter-*.md`, no siblings, no main flow), because a file states only what
+(`ch`, chapters in the spec directory itself, `chapter-*.md`, no siblings, no main flow), because a file states only what
 differs. A key this version does not read stops the run rather than being ignored. Once
 `main_flow` is named, every other flow is a drill-down named for the step it is entered from, and a
 flow neither drawn from the main flow nor linked from a flow that is reached fails the gate.
