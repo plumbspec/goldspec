@@ -2,28 +2,45 @@
 
 What each release gives you, and what to change to take it.
 
-## 0.6.0 — the gates as an agent's tool (pre-alpha)
+## 0.6.0 — the gates as an agent's tool
 
-**Pre-alpha: try it, and expect it to change.** `goldspec --mcp` serves the gates over the
-[Model Context Protocol](https://modelcontextprotocol.io), the open standard agent clients speak,
-so a coding agent can check the spec it writes. Point the client at the command `goldspec` with
-the argument `--mcp`. It speaks over stdin and stdout, opens no port, and needs nothing beyond the
-Python goldspec already runs on.
+**The gates as an agent's tool are pre-alpha: try them, and expect them to change.**
+`goldspec --mcp` serves the gates over the [Model Context Protocol](https://modelcontextprotocol.io),
+the open standard agent clients speak, so a coding agent can check the spec it writes. Point the
+client at the command `goldspec` with the argument `--mcp`. It speaks over stdin and stdout, opens
+no port, and needs nothing beyond the Python goldspec already runs on.
 
-Its one tool, `gates`, returns the faults exactly as `goldspec` prints them, then what the run read.
-A spec with faults is a result to act on, not an error. A spec directory that is not there comes
-back as a message saying so.
+- **`chapters`** returns the chapters in reading order, main flow first.
+- **`gates`** returns the faults exactly as `goldspec` prints them, then what the run read. A spec
+  with faults is a result to act on, not an error.
+- **Both are called with nothing.** Each argument says to leave it out.
+- **The spec read is the one in the folder your client has open**, so you type no path. A client
+  that shares its open folders is asked for them. With several open, the first holding a `spec`
+  directory is read, and the answer names it. A client that shares none gets the folder it started
+  `goldspec --mcp` in.
 
-**The spec checked is the one in the folder your client has open**, so you type no path. A client
-that shares its open folders is asked for them. With several open, the first holding a `spec`
-directory is checked, and the answer names it. A client that shares none gets the folder it started
-`goldspec --mcp` in. The current protocol revision and the earlier handshake revisions are
-both served from the same command.
+The current protocol revision and the earlier handshake revisions are both served from the same
+command. Which tools a small model running on your own machine calls reliably is still being
+measured, and their names, arguments and wording can change before they leave pre-alpha.
 
-Which tools a small model running on your own machine calls reliably is still being measured. The
-tool's name, arguments and wording can change before it leaves pre-alpha.
+**`goldspec --tree` prints the chapters in the order to read them**: the main flow first, then
+each chapter beneath the step it expands, siblings in the order the flow reaches them. It checks
+nothing. **`goldspec --readme`** writes a README into the spec directory that says it is the current
+spec and links the main flow; the gate checks only that it still links it.
 
-**What to change.** Nothing. The command line is unchanged.
+**A story's cases live with the spec**, one directory per story under `spec/data/`, each case named
+for its kind (`valid-`, `invalid-`, `corner-`) with an `expect` beside its input. In Python,
+`goldspec.cases.story_cases("ch1-3")` hands a test its story's cases. A directory for an undeclared
+story, a case with no kind and a case with no `expect` are faults; which kinds a story lacks is an
+observation. `data_dir` in `goldspec.toml` moves them.
+
+**What to change.**
+
+- **Chapters in `spec/diagrams/`:** move them up into `spec/`, where their links to one another
+  keep working, or add `flow_dir = "diagrams"` to `goldspec.toml`. Until you do, the spec fails with
+  *declares no subjects*, naming where the chapters are.
+- **An id named in a chapter's prose that no chapter declares** is now a fault, as a test's
+  citation is: `ch4-2` in prose must be declared somewhere in the corpus. Fix the id, or declare it.
 
 ## 0.5.1 — where plumbspec's services are
 
