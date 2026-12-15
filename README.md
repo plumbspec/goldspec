@@ -23,7 +23,9 @@ says where each part of it goes — steps, requirements, open questions, measure
 is dropped.
 
 **plumbspec's services** — what is free, what is paid, and how to reach each — are listed at
-[plumbspec.org](https://plumbspec.org). Enrolling takes your address and nothing else:
+[plumbspec.org](https://plumbspec.org). Enrolling is plumb's: run this on the machine you are
+enrolling, then press **Add this machine** in the mail the service sends. Nothing is copied, saved or
+placed by hand:
 
     plumb account open --email you@example.com
 
