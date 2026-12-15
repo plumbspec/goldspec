@@ -75,6 +75,9 @@ flowchart TD
   * spe1-1-ur2 - whoever opens a spec, a person or an agent, is handed its chapters in the order to
     read them: the main flow first, then each chapter beneath the step it expands, so nobody starts
     from file names sorted by their spelling
+  * spe1-1-ur3 - whoever opens a spec directory finds a README in it saying that this is the
+    current specification and any other describing the same system is superseded, where to start,
+    and how to be handed the rest in order
 
 #### System Requirements
   * spe1-1-sr1 - the reading order is derived from the flows, never authored: each chapter once,
@@ -82,6 +85,10 @@ flowchart TD
     siblings in the order of the steps they expand;
     with no main flow named, the flow that reaches the most comes first and the run says it chose
     it; a chapter nothing reaches is listed last, as unreached
+  * spe1-1-sr2 - goldspec writes the README when asked and never over one already there; it links
+    the main flow and sends the reader to the derived order rather than copying it, so the gate
+    checks only what can go stale, that it links the flow the corpus starts from; a spec with no
+    README is observed and never failed
 
 #### Non-Functional Requirements
 

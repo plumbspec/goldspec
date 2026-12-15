@@ -847,6 +847,15 @@ example:
     chapter-1-ordering.md — Chapter 1 — a customer places an order and knows it was taken
       chapter-1.3-charging.md — Chapter 1.3 — the card is charged exactly once
 
+**`goldspec --readme` writes `README.md` into the spec directory**, for whoever opens it first. It
+says this is the current specification and any other describing the same system is superseded, links
+the main flow and the conventions file, and sends the reader to `goldspec --tree` for the rest. It
+never lists the chapters, so adding one never makes it wrong. It is never written over one already
+there, and you may edit it as you like.
+
+The gate holds it to the one thing that can go stale: **it must link the main flow**. A spec with
+no README passes, with an observation naming the command that writes one.
+
 Run from `docs/example/`, the worked example gives:
 
     $ goldspec spec

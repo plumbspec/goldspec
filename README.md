@@ -80,7 +80,8 @@ repeatable, and adds to any the file names.
 
 **Reading a spec you did not write?** Start with `goldspec --tree`. It prints the chapters in the
 order to read them: the main flow first, then each chapter beneath the step it expands. It checks
-nothing.
+nothing. `goldspec --readme` writes a README into the spec directory saying it is the current
+spec and linking the main flow, so whoever opens the directory first knows where to start.
 
 **Writing through an agent?** `goldspec --mcp` serves the gates to any agent client over the
 [Model Context Protocol](https://modelcontextprotocol.io), the open standard agent clients speak, on
