@@ -450,6 +450,8 @@ CASES: dict[str, dict[str, str]] = {
     },
     "link_to_no_flow": one_tree(**{"ord-take-an-order.md": ORDERING.replace(
         "## Nodes", "Paid for in [pay · take payment](pay-take-payment.md).\n\n## Nodes")}),
+    "readme_does_not_link_the_main_flow": {
+        **one_tree(), "spec/README.md": "# Spec\n\nStart at [it](diagrams/ord2-charge-it.md).\n"},
     "named_in_prose_and_declared_nowhere": one_tree(**{"ord-take-an-order.md": ORDERING.replace(
         "## Nodes", "As ord9 asks.\n\n## Nodes")}),
     "sibling_conventions_unreadable": {
@@ -633,6 +635,7 @@ EXPECTED: dict[str, str] = {
     "cited_and_declared_nowhere": "declared nowhere in spec/",
     "cited_a_requirement": "is a requirement of ch1-1, and a test cites the step",
     "link_to_no_flow": "which is not a flow in",
+    "readme_does_not_link_the_main_flow": "README.md does not link the main flow",
     "named_in_prose_and_declared_nowhere": "ord9 is named in ord-take-an-order.md and declared nowhere",
     "sibling_conventions_unreadable": "cannot be read under its own conventions",
     "main_flow_leaves_a_flow_unreached": "is neither drawn from the main flow nor referenced",
@@ -1237,3 +1240,47 @@ def test_a_chapter_sits_beneath_the_step_it_expands_not_a_sibling_that_links_it(
     assert main(["--tree", str(_write(tmp_path, tree))]) == 0
     assert _tree_lines(capsys.readouterr().out) == [(0, "ord-take-an-order.md"),
                                                      (2, "ord0-aside.md"), (2, "ord2-charge-it.md")]
+
+
+# ---- the README a reader opens first ------------------------------------------------------------
+
+@pytest.mark.proves("spe1-1", depth="wiring")
+def test_a_spec_without_a_readme_is_observed_and_never_failed(tmp_path, capsys):
+    """`spe1-1-sr2` — a corpus that predates the README still passes; the run says what is missing
+    and the command that writes it."""
+    assert main([str(_write(tmp_path, one_tree()))]) == 0
+    said = capsys.readouterr()
+    assert "no README.md" in said.err and "goldspec --readme" in said.err, said
+
+
+@pytest.mark.proves("spe1-1", depth="wiring")
+def test_the_readme_goldspec_writes_says_where_to_start_and_what_is_current(tmp_path, capsys):
+    """`spe1-1-ur3`, `spe1-1-sr2` — written on request, never over one already there: it says this
+    is the current spec and any other is superseded, links the main flow and the conventions, and
+    sends the reader to the derived order rather than carrying a copy of it."""
+    spec = _write(tmp_path, one_tree())
+    assert main(["--readme", str(spec)]) == 0
+    readme = (spec / "README.md").read_text()
+    assert "(diagrams/ord-take-an-order.md)" in readme and "(goldspec.toml)" in readme, readme
+    assert "superseded" in readme and "goldspec --tree" in readme and "`chapters`" in readme
+    assert "ord2-charge-it.md" not in readme, "the order is derived, never copied"
+
+    (spec / "README.md").write_text(readme + "\nOur own note.\n")
+    capsys.readouterr()
+    assert main(["--readme", str(spec)]) == 0
+    assert (spec / "README.md").read_text().endswith("Our own note.\n")
+    assert "left as it is" in capsys.readouterr().out
+
+    assert main([str(spec)]) == 0
+    assert "no README.md" not in capsys.readouterr().err
+
+
+@pytest.mark.proves("spe1-1", depth="wiring")
+def test_a_readme_that_does_not_link_the_main_flow_is_a_fault(tmp_path, capsys):
+    """`spe1-1-sr2` — the one part that can go stale: a README sending a reader to a flow that is
+    not where the corpus starts is pointing them at the wrong place."""
+    tree = one_tree()
+    tree["spec/README.md"] = "# Spec\n\nStart at [charge it](diagrams/ord2-charge-it.md).\n"
+    code = main([str(_write(tmp_path, tree))])
+    out = capsys.readouterr().out
+    assert code != 0 and "README.md does not link the main flow ord-take-an-order.md" in out, out

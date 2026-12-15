@@ -46,6 +46,10 @@ def main(argv: list[str] | None = None) -> int:
         help="print the chapters in the order to read them, the main flow first, and check "
              "nothing")
     parser.add_argument(
+        "--readme", action="store_true",
+        help="write README.md into the spec directory, saying it is the current spec and where "
+             "to start; never over one already there")
+    parser.add_argument(
         "--mcp", action="store_true",
         help="serve the gates to an agent over the Model Context Protocol, on stdin and stdout — "
              "the command an agent client is configured to start")
@@ -77,6 +81,18 @@ def main(argv: list[str] | None = None) -> int:
         from goldspec.specgate import render_reading_order
 
         print(render_reading_order(spec, conv), end="")
+        return 0
+
+    if args.readme:
+        # `spe1-1-sr2`: written on request, and never over one the author already has.
+        from goldspec.specgate import README, readme_text
+
+        where = spec / README
+        if where.exists():
+            print(f"kept     {where}  (already present — left as it is)")
+        else:
+            where.write_text(readme_text(spec, conv), encoding="utf-8")
+            print(f"wrote    {where}")
         return 0
 
     # Which strings this run judged the spec by, on stderr so stdout stays exactly the gate's report

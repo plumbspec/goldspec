@@ -320,6 +320,7 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
     _nodes(spec, conv, report)
     _review(spec, conv, report)
     _reached(spec, conv, report)
+    _readme(spec, conv, report)
     _dangling(spec, conv, report)
     return report
 
@@ -458,6 +459,56 @@ def render_reading_order(spec: Path, conv: Conventions) -> str:
         lines += [f"  {name}" + (f" — {t}" if (t := chapter_title(where / name)) else "")
                   for name in unreached]
     return "\n".join(lines) + "\n"
+
+
+README = "README.md"
+
+
+def readme_text(spec: Path, conv: Conventions) -> str:
+    """The README goldspec writes into a spec (`spe1-1-ur3`, `spe1-1-sr2`).
+
+    A pointer, never a copy: it names nothing that changes when a chapter is added, so the only
+    part that can go stale is the link to where the corpus starts, and that is what the gate holds.
+    """
+    from goldspec.conventions import find_config
+
+    rows, _, _ = reading_order(spec, conv)
+    start = rows[0][1] if rows else ""
+    config = find_config(spec)
+    lines = ["# Specification", "",
+             "This directory is the current specification. Any other specification describing the "
+             "same system is superseded: do not read it.", ""]
+    if start:
+        lines += [f"Start at the main flow, [{start}]({conv.flow_dir}/{start}).", ""]
+    lines += ["For the chapters after it, in the order to read them, run `goldspec --tree`. An "
+              "agent connected through `goldspec --mcp` calls its `chapters` tool, which returns the "
+              "same order. Read in that order, not by file name.", ""]
+    if config is not None:
+        where = config.name if config.parent == spec else f"../{config.name}"
+        lines += [f"The conventions this spec is written and checked under are in "
+                  f"[{config.name}]({where}).", ""]
+    return "\n".join(lines)
+
+
+def _readme(spec: Path, conv: Conventions, report: Report) -> None:
+    """`spe1-1-sr2` — observed when missing, and held to the one thing that can go stale."""
+    path = spec / README
+    rows, _, _ = reading_order(spec, conv)
+    if not path.is_file():
+        report.checked.append(
+            f"{spec.name}/: 1 observation(s) — no {README}: an agent opening this directory has "
+            f"nothing telling it where to start or that it is current; run goldspec --readme "
+            f"{spec} to write one")
+        return
+    if not rows:
+        return
+    start = rows[0][1]
+    linked = {Path(target.split("#")[0]).name
+              for target in re.findall(r"\]\(([^)\s]+)\)", path.read_text(encoding="utf-8"))}
+    if start not in linked:
+        report.problems.append(
+            f"{spec.name}/{README} does not link the main flow {start} — a reader is sent somewhere "
+            f"other than where the corpus starts; link {conv.flow_dir}/{start} from it")
 
 
 def _reached(spec: Path, conv: Conventions, report: Report) -> None:
