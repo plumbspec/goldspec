@@ -1070,6 +1070,48 @@ markers =
 What a run makes of the citations — whether a story is proven, and how deeply — is
 [Plumb](https://plumbspec.org/)'s. goldspec checks only that what the tests cite is written down.
 
+### A story's cases
+
+*Does the code meet the spec?* is answered by data: inputs the story must handle, and what each must
+give. Keep them with the spec, one directory per story, so a test in any language can read them
+and a reader of the spec can see them:
+
+    spec/data/ch1-3/
+      valid-one-card/            input files as the code reads them, and an `expect`
+      invalid-card-expired/
+      corner-retry-after-timeout/
+
+Each case is a directory named for its **kind** and for what it shows. The kinds are the ones
+testing already names:
+
+| Kind | Input | `expect` holds |
+|---|---|---|
+| `valid` | in a valid partition | its known output |
+| `invalid` | outside a valid partition, or past a boundary | the error the person is told |
+| `corner` | meeting several conditions at once, where the rules meet | which rule wins |
+
+Everything in a case's directory except `expect` (or `expect.json`, `expect.txt`, …) is its input.
+How a test compares its output with `expect`, exactly or in part, is the test's to choose. In
+Python, `goldspec.cases.story_cases` hands a test its story's cases:
+
+```python
+from goldspec.cases import story_cases
+
+@pytest.mark.proves("ch1-3", depth="component")
+@pytest.mark.parametrize("case", story_cases("ch1-3"), ids=lambda c: c.name)
+def test_charging(case):
+    assert charge(case.input / "card.json") == case.expected()
+```
+
+**The gate holds three things:**
+- a directory named for a story no chapter declares;
+- a case whose name opens with no kind;
+- a case with no `expect`.
+
+Each of these is a fault. Which stories carry cases, and which kinds each lacks, is an observation
+and never fails, because whether a story needs a corner case is your judgement. `goldspec --tree`
+shows each chapter's count of each kind, once any story carries a case.
+
 ---
 
 ## 11. Your conventions, in one file
@@ -1083,13 +1125,14 @@ Ids namespaced `REQ` or `sh`, flows in a directory named to suit you: all yours.
 namespace = "ord"              # ids read ord1-1, ord1-2
 flow_dir  = "flows"            # where the process flows live, relative to the spec
 flow_glob = "story-*.md"       # how a flow file is named
+data_dir  = "cases"            # where each story's cases live, relative to the spec — §10
 siblings  = ["../shared/spec"] # more of this corpus, read for what it defines, never checked
 main_flow = "story-1-orders.md" # the flow the corpus starts from, by file name in flow_dir — §2
 ```
 
 Every key is optional, and the defaults are our habits: `namespace = "ch"`, `flow_dir = "."` (the spec directory itself),
-`flow_glob = "chapter-*.md"`, no siblings, and no main flow named — so reachability is not
-checked until you name one. A project that took all of them writes no file at all. Those five keys
+`flow_glob = "chapter-*.md"`, `data_dir = "data"`, no siblings, and no main flow named — so reachability is not
+checked until you name one. A project that took all of them writes no file at all. Those six keys
 are the whole set: any other key under `[conventions]` stops the run with exit `2` and the list of
 keys this version reads, rather than being ignored.
 

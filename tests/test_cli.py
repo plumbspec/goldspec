@@ -453,6 +453,9 @@ CASES: dict[str, dict[str, str]] = {
     "chapters_left_in_the_former_directory": {
         "spec/goldspec.toml": TREE, "spec/diagrams/ord-take-an-order.md": ORDERING,
         "spec/diagrams/ord2-charge-it.md": drill_down("ord2", "charge it")},
+    "cases_for_an_undeclared_story": {**one_tree(), "spec/data/ord9/valid-x/expect": "ok"},
+    "case_with_no_kind": {**one_tree(), "spec/data/ord1/good-x/expect": "ok"},
+    "case_with_no_expect": {**one_tree(), "spec/data/ord1/valid-x/input.txt": "x"},
     "readme_does_not_link_the_main_flow": {
         **one_tree(), "spec/README.md": "# Spec\n\nStart at [it](ord2-charge-it.md).\n"},
     "named_in_prose_and_declared_nowhere": one_tree(**{"ord-take-an-order.md": ORDERING.replace(
@@ -639,6 +642,9 @@ EXPECTED: dict[str, str] = {
     "cited_a_requirement": "is a requirement of ch1-1, and a test cites the step",
     "link_to_no_flow": "which is not a flow in",
     "chapters_left_in_the_former_directory": "move them into spec/, or keep them where they are",
+    "cases_for_an_undeclared_story": "which no chapter declares — a case for a story",
+    "case_with_no_kind": "opens with no kind",
+    "case_with_no_expect": "carries no expect",
     "readme_does_not_link_the_main_flow": "README.md does not link the main flow",
     "named_in_prose_and_declared_nowhere": "ord9 is named in ord-take-an-order.md and declared nowhere",
     "sibling_conventions_unreadable": "cannot be read under its own conventions",
