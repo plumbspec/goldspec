@@ -247,16 +247,16 @@ def _gates(arguments: dict) -> tuple[str, bool]:
 
 TOOLS = [
     Tool("gates", "Run the spec gates",
-         "Run the method's gates over a spec directory. Returns every fault — the file, the id "
-         "and what to do — and the count, then what the run read and observed. A spec with "
-         "faults is a result, not an error: fix them and call again. Writes nothing; reads only "
-         "the spec and the tests that cite it.",
+         "Run the method's gates over this project's spec; call it with no arguments. Returns "
+         "every fault — the file, the id and what to do — and the count, then what the run read "
+         "and observed. A spec with faults is a result, not an error: fix them and call again. "
+         "Writes nothing; reads only the spec and the tests that cite it.",
          {"spec": {"type": "string",
-                   "description": "the spec directory (default: spec, from where the server "
-                                  "was started)"},
+                   "description": "omit to check this project's spec; give a directory only to "
+                                  "check a different one"},
           "siblings": {"type": "array", "items": {"type": "string"},
-                       "description": "other spec directories of the same corpus, read for what "
-                                      "they define and not checked"}},
+                       "description": "omit unless this spec uses names another spec defines; "
+                                      "then that spec's directories, read and not checked"}},
          [], _gates),
 ]
 

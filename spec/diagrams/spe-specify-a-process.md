@@ -295,6 +295,9 @@ flowchart TD
   * spe5-sr11 - the gates are served over the protocol's stdio transport, from a process the client
     starts, written on the language's standard library, and every fault an agent is handed is one
     the command line prints, derived once
+  * spe5-sr12 - the common call passes nothing: an optional argument is described as one to leave
+    out, saying what is checked without it, so a small model calls the gates rather than asking
+    which directory to pass
 
 #### Non-Functional Requirements
   * spe5-nfr1 - a gate reports what it can decide and never what it would have to judge
