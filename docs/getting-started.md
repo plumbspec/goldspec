@@ -645,7 +645,8 @@ how a reader tells the two apart at a glance. Parameters take the same form.
 **The id sits inside the first bold run of the line**, before any other emphasis. That is what
 separates *declaring* a decision from *mentioning* one: a node whose argument cites `ch3-U1`, an
 unknown another chapter owns, is pointing at somebody else's subject and is not claiming to own it.
-Citing across chapters is ordinary and nothing is checked about it.
+Citing across chapters is ordinary. What is checked is that the id is there: an id in this spec's
+namespace that no chapter declares is a fault, wherever in the prose it is named (§9).
 
 It gets an id even though nothing is undecided about it, and the reason is different from every
 other id here: **so that a room full of people can point at the same thing.** A second reason shows
@@ -928,6 +929,7 @@ here is a defect in this page.
 | a citation | an id in this spec's namespace, cited by a test, that no chapter declares; and a cited requirement or Information row, which names the step to cite instead (§10) |
 | sub-flows | a node drawn `[[…]]` that no chapter expands, and a parent and child disagreeing about what crosses between them |
 | the main flow | where `main_flow` is named, a file that is not one of the flows, and a flow neither drawn from it nor linked from a flow that is |
+| an id in prose | an id in this spec's namespace, named anywhere in a chapter, that the corpus does not declare — a step, a requirement, a row, a decision, a parameter or an unknown. Only an id is read: *Chapter 4* in words may mean another book's chapter, so it is not |
 | links | a link, from any chapter, to a file matching `flow_glob` that is not in the flow directory — *X links Y, which is not a flow in …*. Only a bare file name is checked; a link carrying a path is not (§2) |
 
 **`parent` is not checked against the corpus.** Nothing confirms that a chapter using it is one

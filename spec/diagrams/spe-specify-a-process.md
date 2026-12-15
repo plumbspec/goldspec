@@ -271,6 +271,9 @@ flowchart TD
   * spe5-ur8 - an author who writes through an agent, on a model they run themselves or one they
     reach, has the agent run the gates as a tool through the Model Context Protocol, the open
     standard agent clients speak, and the agent reads the faults the author would
+  * spe5-ur9 - an id a chapter's prose names in this spec's namespace is one the corpus declares,
+    as a test's citation is; a reference in any other form, such as a chapter's number in words,
+    is not read, because nothing says it means a chapter of this spec
 
 #### System Requirements
   * spe5-sr01 - the gate is a pure source scan — no build, no network, no rendering
