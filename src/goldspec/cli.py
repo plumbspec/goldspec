@@ -42,6 +42,10 @@ def main(argv: list[str] | None = None) -> int:
              "checked. Repeatable. A corpus that spans repositories has to say so, because a gate "
              "seeing half of one cannot tell a wrong reference from a distant one")
     parser.add_argument(
+        "--tree", action="store_true",
+        help="print the chapters in the order to read them, the main flow first, and check "
+             "nothing")
+    parser.add_argument(
         "--mcp", action="store_true",
         help="serve the gates to an agent over the Model Context Protocol, on stdin and stdout — "
              "the command an agent client is configured to start")
@@ -66,6 +70,14 @@ def main(argv: list[str] | None = None) -> int:
         conv = conventions_for(spec, siblings=tuple(Path(s) for s in args.sibling))
     except ConfigError as bad:
         parser.error(str(bad))
+
+    if args.tree:
+        # `spe1-1-ur2`: where to start, and the order after it. A reading aid, so it checks nothing
+        # and always exits 0; whether the corpus is one tree is the gate's to say.
+        from goldspec.specgate import render_reading_order
+
+        print(render_reading_order(spec, conv), end="")
+        return 0
 
     # Which strings this run judged the spec by, on stderr so stdout stays exactly the gate's report
     # (`spe6-3-7`). Printed on every run, including the clean ones: every fault this command can report

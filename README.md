@@ -78,11 +78,16 @@ take the library.
 `SPEC_DIR` defaults to `spec`. `--sibling` is the command-line form of the `siblings` key below,
 repeatable, and adds to any the file names.
 
+**Reading a spec you did not write?** Start with `goldspec --tree`. It prints the chapters in the
+order to read them: the main flow first, then each chapter beneath the step it expands. It checks
+nothing.
+
 **Writing through an agent?** `goldspec --mcp` serves the gates to any agent client over the
 [Model Context Protocol](https://modelcontextprotocol.io), the open standard agent clients speak, on
 stdin and stdout. Configure your client to start it — most take it as
-`{"command": "goldspec", "args": ["--mcp"]}` — and the agent gets one tool, `gates`: the faults
-exactly as the command prints them, then what the run read. A spec with faults is a result to act
+`{"command": "goldspec", "args": ["--mcp"]}` — and the agent gets two tools. `chapters` is the
+reading order `--tree` prints, so an agent starts at the main flow rather than at whichever file name
+sorts first. `gates` is the faults exactly as the command prints them, then what the run read. A spec with faults is a result to act
 on, not an error. It writes nothing, opens no port and needs nothing beyond goldspec itself. The
 current protocol revision and the handshake revisions before it are both served. Paired with
 `plumb mcp`, an agent checks a spec before writing the tests that cite it.
