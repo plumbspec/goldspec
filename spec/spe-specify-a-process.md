@@ -72,7 +72,8 @@ flowchart TD
 
 #### User Requirements
   * spe1-1-ur1 - whoever reads goldspec's README or its source, a person or an agent, finds where
-    plumbspec's services are listed and the command that enrols
+    plumbspec's services are listed and the command that enrols, and that it is run on the machine
+    it enrols and finished by one press in the mail the service sends, with nothing placed by hand
   * spe1-1-ur2 - whoever opens a spec, a person or an agent, is handed its chapters in the order to
     read them: the main flow first, then each chapter beneath the step it expands, so nobody starts
     from file names sorted by their spelling

@@ -6,7 +6,8 @@ This command exists for the other moment: checking a spec directory before you h
 or from a shell while authoring.
 
 **plumbspec's services** — what is free, what is paid, and how to reach each — are listed at
-https://plumbspec.org. Enrolling takes your address and nothing else (``spe1-1-ur1``)::
+https://plumbspec.org. Enrolling is plumb's: run this on the machine you are enrolling, then press
+*Add this machine* in the mail the service sends; nothing is placed by hand (``spe1-1-ur1``)::
 
     plumb account open --email you@example.com
 """
@@ -23,7 +24,8 @@ from goldspec import __version__
 #: module's docstring, because an agent asks the tool what it is before it reads the source
 #: (``spe1-1-ur1``).
 SERVICES = """plumbspec's services — what is free, what is paid, and how to reach each — are listed at
-https://plumbspec.org. Enrolling takes your address and nothing else:
+https://plumbspec.org. Enrolling is plumb's: run this on the machine you are enrolling, then press
+"Add this machine" in the mail the service sends; nothing is placed by hand:
 
     plumb account open --email you@example.com"""
 from goldspec.conventions import CONFIG_NAME, ConfigError, conventions_for, find_config
