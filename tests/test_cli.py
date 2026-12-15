@@ -1248,8 +1248,10 @@ def test_a_chapter_sits_beneath_the_step_it_expands_not_a_sibling_that_links_it(
         "## Nodes", "Charging is [ord2 · charge it](ord2-charge-it.md).\n\n## Nodes")
     tree = one_tree(**{"ord-take-an-order.md": main_flow, "ord0-aside.md": aside})
     assert main(["--tree", str(_write(tmp_path, tree))]) == 0
+    # Both beneath the main flow. `ord2` first: its step is drawn there, and a chapter the main
+    # flow only links has no step of its own to be ordered by, so it follows.
     assert _tree_lines(capsys.readouterr().out) == [(0, "ord-take-an-order.md"),
-                                                     (2, "ord0-aside.md"), (2, "ord2-charge-it.md")]
+                                                     (2, "ord2-charge-it.md"), (2, "ord0-aside.md")]
 
 
 # ---- the README a reader opens first ------------------------------------------------------------
@@ -1326,3 +1328,21 @@ def test_a_corpus_that_names_its_directory_is_read_from_it(tmp_path, capsys):
             for name, text in one_tree().items()}
     tree["spec/goldspec.toml"] = TREE + 'flow_dir = "diagrams"\n'
     assert main([str(_write(tmp_path, tree))]) == 0
+
+
+@pytest.mark.proves("spe1-1", depth="wiring")
+def test_drill_downs_are_read_in_the_order_their_parent_runs(tmp_path, capsys):
+    """`spe1-1-sr1` — siblings in the order of the steps they expand, which is the order the
+    parent's flow reaches them and not the order their ids sort. Found on goldspec's own spec,
+    where `spe7` is drawn before the gates and was listed after `spe6-3`."""
+    runs_two_first = (ORDERING
+                      .replace("    TAKE[ord1 take the order]:::process",
+                               "    TAKE[[ord1 take the order]]:::subroutine")
+                      .replace("START --> TAKE --> CHARGE --> DONE",
+                               "START --> CHARGE --> TAKE --> DONE"))
+    assert runs_two_first != ORDERING and "CHARGE --> TAKE" in runs_two_first
+    tree = one_tree(**{"ord-take-an-order.md": runs_two_first,
+                       "ord1-take-it.md": drill_down("ord1", "take it")})
+    assert main(["--tree", str(_write(tmp_path, tree))]) == 0
+    assert [name for _, name in _tree_lines(capsys.readouterr().out)] == [
+        "ord-take-an-order.md", "ord2-charge-it.md", "ord1-take-it.md"]
