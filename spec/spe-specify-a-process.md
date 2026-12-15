@@ -324,7 +324,8 @@ flowchart TD
     chapter nobody wrote is never mistaken for one that exists
   * spe5-ur8 - an author who writes through an agent, on a model they run themselves or one they
     reach, has the agent run the gates as a tool through the Model Context Protocol, the open
-    standard agent clients speak, and the agent reads the faults the author would
+    standard agent clients speak, and the agent reads the faults the author would, for the spec of
+    the folder its client has open, so no path is typed, as plumb-ops' ins5-ur1 asks
   * spe5-ur9 - an id a chapter's prose names in this spec's namespace is one the corpus declares,
     as a test's citation is; a reference in any other form, such as a chapter's number in words,
     is not read, because nothing says it means a chapter of this spec
@@ -355,6 +356,14 @@ flowchart TD
   * spe5-sr12 - the common call passes nothing: an optional argument is described as one to leave
     out, saying what is checked without it, so a small model calls the gates rather than asking
     which directory to pass
+  * spe5-sr13 - the open folder is the client's roots, asked for over the protocol: a
+    handshake-era client that declares roots is sent `roots/list` when a call needs the folder,
+    and asked again after it says they changed; a current-revision client that declares roots is
+    asked inside the call, as that revision's multi-round-trip requests are; a client that names
+    no folder is served the one the server was started in
+  * spe5-sr14 - each call runs in the folder served, so a directory given as an argument is read
+    from there; among several roots the first holding a `spec` directory is served, or the first
+    when none holds one, and the result says which and why
 
 #### Non-Functional Requirements
   * spe5-nfr1 - a gate reports what it can decide and never what it would have to judge
@@ -369,6 +378,9 @@ flowchart TD
     asserting the two agree, or accepting this as a place the method describes and does not verify
   * spe5-u2 - how many faults a small local model can act on at once is unmeasured, so whether the
     tool hands them back all together or a chapter at a time is unsettled
+  * spe5-u3 - the current protocol revision deprecates roots and keeps them for at least twelve
+    months; the replacements it names are a path in an argument or in the server's configuration,
+    both typed, so what serves the open folder after that window is unknown
 
 
 ---
