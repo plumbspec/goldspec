@@ -8,8 +8,12 @@ What each release gives you, and what to change to take it.
 `goldspec.toml` where you are, then in `spec/`. If neither has one it says where it looked, in one
 line, and exits `2`.
 
-**What to change.** A spec with no `goldspec.toml` is no longer found by `goldspec --tree` alone: name
-it, `goldspec --tree spec`. Checking a spec is unchanged.
+**So do `goldspec`, `goldspec --readme` and the agent's tools.** With several folders open, the
+first holding a spec is served, including a folder that is the spec itself.
+
+**What to change.** A spec with no `goldspec.toml` is no longer found by `goldspec --tree`,
+`goldspec --readme` or the `chapters` tool alone: name it, `goldspec --tree spec`, or give the tool
+`spec`. Checking such a spec is unchanged.
 
 ## 0.6.0 — the gates as an agent's tool
 

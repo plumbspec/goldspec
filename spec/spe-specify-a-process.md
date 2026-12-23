@@ -80,9 +80,9 @@ flowchart TD
   * spe1-1-ur3 - whoever opens a spec directory finds a README in it saying that this is the
     current specification and any other describing the same system is superseded, where to start,
     and how to be handed the rest in order
-  * spe1-1-ur4 - whoever asks for the reading order is handed it, without naming a path, from the
-    directory holding the conventions file or from the project whose `spec/` holds it; anywhere else
-    they are told, in one line, where goldspec looked
+  * spe1-1-ur4 - whoever asks for the reading order, the gates or the README is served, without
+    naming a path, from the directory holding the conventions file or from the project whose `spec/`
+    holds it; where goldspec finds no spec it says, in one line, where it looked
 
 #### System Requirements
   * spe1-1-sr1 - the reading order is derived from the flows, never authored: each chapter once,
@@ -94,12 +94,15 @@ flowchart TD
     the main flow and sends the reader to the derived order rather than copying it, so the gate
     checks only what can go stale, that it links the flow the corpus starts from; a spec with no
     README is observed and never failed
-  * spe1-1-sr3 - asked for the reading order with no directory named, goldspec looks for the
-    conventions file in the working directory, then in `spec/` under it, and nowhere else; one found
-    in the working directory with a `spec/` directory beside it describes that directory, and with
-    none it describes the working directory itself; found in neither place, the run stops with exit
-    2 and one line naming both, never falling back to the defaults; a directory that is named is
-    read as given, with or without a conventions file
+  * spe1-1-sr3 - with no directory named, goldspec looks for the conventions file in the working
+    directory, then in `spec/` under it, and nowhere else; one found in the working directory with a
+    `spec/` directory beside it describes that directory, and with none it describes the working
+    directory itself; found in neither place, the reading order and the README stop with exit 2 and
+    one line naming both, never falling back to the defaults, while the gates read `spec/` on the
+    defaults and stop the same way only where there is no `spec/`; a directory that is named is read
+    as given, with or without a conventions file
+  * spe1-1-sr4 - a README written for a spec with no conventions file sends its reader to the
+    reading order by naming the directory, since nothing else finds it
 
 #### Non-Functional Requirements
 
@@ -371,8 +374,8 @@ flowchart TD
     asked inside the call, as that revision's multi-round-trip requests are; a client that names
     no folder is served the one the server was started in
   * spe5-sr14 - each call runs in the folder served, so a directory given as an argument is read
-    from there; among several roots the first holding a `spec` directory is served, or the first
-    when none holds one, and the result says which and why
+    from there; among several roots the first holding a spec is served, one with a `spec` directory or
+    a conventions file, or the first when none holds one, and the result says which and why
 
 #### Non-Functional Requirements
   * spe5-nfr1 - a gate reports what it can decide and never what it would have to judge

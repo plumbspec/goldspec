@@ -112,18 +112,21 @@ def _folders(roots: Any) -> list[Path]:
     return found
 
 
-def _choose(folders: list[Path], marker: str) -> tuple[Path | None, str]:
+def _choose(folders: list[Path], marker: str,
+            holds: Callable[[Path], bool] | None = None) -> tuple[Path | None, str]:
     """The folder to serve, and — when the client has more than one open — a line saying why."""
     if len(folders) < 2:
         return (folders[0] if folders else None), ""
-    holding = [folder for folder in folders if (folder / marker).exists()]
+    holds = holds or (lambda folder: (folder / marker).exists())
+    holding = [folder for folder in folders if holds(folder)]
     chosen = holding[0] if holding else folders[0]
     why = (f"the first holding {marker}" if holding else f"none holds {marker}, so the first")
     return chosen, f"Serving {chosen}: {why} of the {len(folders)} folders the client has open."
 
 
 def serve(tools: list[Tool], reader: BinaryIO, writer: BinaryIO, *, name: str, version: str,
-          instructions: str, marker: str = "") -> None:
+          instructions: str, marker: str = "",
+          holds: Callable[[Path], bool] | None = None) -> None:
     """Answer requests from ``reader`` on ``writer`` until the client closes its end.
 
     Tool calls run on one worker, in the order they arrived, so a ping is still answered while a
@@ -131,7 +134,8 @@ def serve(tools: list[Tool], reader: BinaryIO, writer: BinaryIO, *, name: str, v
     next call before the last is answered. One at a time, too, because a board is a whole suite.
     A client's word that its roots changed joins the same queue, so it lands between the calls it
     was sent between. ``marker`` is what the tools' common call reads in a project, by which one
-    root is chosen among several.
+    root is chosen among several, and ``holds`` says whether a root has it where a path of that
+    name is not the whole test.
     """
     by_name = {tool.name: tool for tool in tools}
     out = threading.Lock()
@@ -200,7 +204,7 @@ def serve(tools: list[Tool], reader: BinaryIO, writer: BinaryIO, *, name: str, v
                 roots = given["roots"].get("roots") if isinstance(given["roots"], dict) else []
         elif declared:
             roots = ask_for_roots()
-        folder, why = _choose(_folders(roots), marker)
+        folder, why = _choose(_folders(roots), marker, holds)
         started = os.getcwd()
         try:
             if folder is not None:
@@ -334,24 +338,34 @@ def _run_cli(argv: list[str]) -> tuple[int, str, str]:
     return code, printed.getvalue(), said.getvalue()
 
 
+def _holds_spec(folder: Path) -> bool:
+    """Whether the command, run in ``folder``, would find a spec there (`spe5-sr14`)."""
+    from goldspec.conventions import locate_spec
+
+    return (folder / "spec").is_dir() or locate_spec(folder) is not None
+
+
 def _gates(arguments: dict) -> tuple[str, bool]:
-    argv = [arguments.get("spec", "spec")]
+    argv = [arguments["spec"]] if "spec" in arguments else []
     for sibling in arguments.get("siblings", []):
         argv += ["--sibling", sibling]
     code, printed, said = _run_cli(argv)
     if code not in (0, 1):
         # Refused before any gate ran: what the command would have said, said here.
         last = said.strip().splitlines()[-1:] or ["the command exited without a word"]
-        return f"goldspec could not check {argv[0]}: {last[0]}", True
+        named = arguments.get("spec", "this project's spec")
+        return f"goldspec could not check {named}: {last[0]}", True
     read = "\n".join(line for line in said.splitlines() if line.strip())
     return f"{printed.rstrip()}\n\nWhat the run read, and saw:\n{read}", False
 
 
 def _chapters(arguments: dict) -> tuple[str, bool]:
-    code, printed, said = _run_cli([arguments.get("spec", "spec"), "--tree"])
+    named = [arguments["spec"]] if "spec" in arguments else []
+    code, printed, said = _run_cli([*named, "--tree"])
     if code != 0:
         last = said.strip().splitlines()[-1:] or ["the command exited without a word"]
-        return f"goldspec could not read {arguments.get('spec', 'spec')}: {last[0]}", True
+        how = "" if named else " Call again with `spec` naming the directory."
+        return f"goldspec could not read {arguments.get('spec', 'this project')}: {last[0]}{how}", True
     return printed.rstrip(), False
 
 
@@ -382,4 +396,4 @@ TOOLS = [
 
 def main() -> int:
     return stdio(TOOLS, name="goldspec", version=__version__, instructions=INSTRUCTIONS,
-                 marker="spec")
+                 marker="a spec", holds=_holds_spec)

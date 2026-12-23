@@ -198,6 +198,33 @@ def test_an_agent_is_handed_the_chapters_in_reading_order(monkeypatch, tmp_path)
     assert _text(answer).index("ord-take-an-order.md") < _text(answer).index("ord2-charge-it.md")
 
 
+@pytest.mark.proves("spe1-1", depth="wiring")
+def test_an_agent_in_the_spec_folder_itself_is_served_it(monkeypatch, tmp_path):
+    """`spe1-1-ur4`, `spe5-sr14` — the open folder is the spec, among others that are not."""
+    from test_cli import _write, one_tree
+
+    spec = _write(tmp_path / "app", one_tree())
+    notes = tmp_path / "notes"
+    notes.mkdir()
+    monkeypatch.chdir(tmp_path)
+    answers = _serve(monkeypatch, *_initialize(), _call(1, "gates"), _roots(1, notes, spec),
+                     _call(2, "chapters"))
+    gates, chapters = _text(answers[1]), _text(answers[2])
+    assert f"Serving {spec}" in gates and "2 of 2 chapter(s)" in gates, gates
+    assert "ord-take-an-order.md" in chapters and answers[2]["result"]["isError"] is False, chapters
+
+
+@pytest.mark.proves("spe1-1", depth="wiring")
+def test_an_agent_asking_where_nothing_is_marked_is_told_how_to_name_it(monkeypatch, tmp_path):
+    """`spe1-1-sr3` — the refusal an agent reads names the argument it has, not only a flag."""
+    (tmp_path / "spec").mkdir()
+    monkeypatch.chdir(tmp_path)
+    answer = _serve(monkeypatch, _request(1, "tools/call",
+                                          {"name": "chapters", "arguments": {}}))[1]
+    assert answer["result"]["isError"] is True
+    assert "goldspec.toml" in _text(answer) and "`spec`" in _text(answer), _text(answer)
+
+
 # ----------------------------------------------------------------------------------------------
 # The folder the client has open (`spe5-ur8`, `spe5-sr13`, `spe5-sr14`)
 
