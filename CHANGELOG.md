@@ -2,6 +2,15 @@
 
 What each release gives you, and what to change to take it.
 
+## Unreleased
+
+**`goldspec --tree` works from inside a spec directory that holds its `goldspec.toml`.** With no directory named, it looks for
+`goldspec.toml` where you are, then in `spec/`. If neither has one it says where it looked, in one
+line, and exits `2`.
+
+**What to change.** A spec with no `goldspec.toml` is no longer found by `goldspec --tree` alone: name
+it, `goldspec --tree spec`. Checking a spec is unchanged.
+
 ## 0.6.0 — the gates as an agent's tool
 
 **The gates as an agent's tool are pre-alpha: try them, and expect them to change.**

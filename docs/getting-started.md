@@ -838,8 +838,13 @@ for more than one; each is added to any the file names.
 **`goldspec --tree` prints the chapters in reading order** and checks nothing. The main flow comes
 first, and each chapter sits beneath the step it expands. A chapter only linked, never drawn, sits
 beneath the nearest flow that links it. A chapter nothing reaches is listed last, as unreached. With
-no `main_flow` named, the tree starts from the flow that reaches the most and says so. For the worked
-example:
+no `main_flow` named, the tree starts from the flow that reaches the most and says so.
+
+With no directory named, `--tree` looks for `goldspec.toml` in the directory you are in, then in
+`spec/` under it, and nowhere else. A `goldspec.toml` with a `spec/` directory beside it describes
+that directory, so run `--tree` from there and not from inside `spec/`. If neither place has the
+file, it says where it looked and exits `2`; a spec on the defaults, with no such file, is read by
+naming it, `goldspec --tree spec`. For the worked example, from `docs/example/`:
 
     $ goldspec --tree spec
     Read the chapters in this order: the main flow first, then each chapter beneath the step it expands.
