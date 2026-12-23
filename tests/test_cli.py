@@ -1301,6 +1301,60 @@ def test_a_tree_with_no_conventions_says_where_it_looked_and_stops(tmp_path, cap
     assert main(["--tree", "spec"]) == 0
 
 
+@pytest.mark.proves("spe1-1", depth="wiring")
+@pytest.mark.parametrize("command", [[], ["--readme"]])
+@pytest.mark.parametrize("config, stand_in", [
+    ("spec/goldspec.toml", "spec"),
+    ("goldspec.toml", "."),
+    ("spec/goldspec.toml", "."),
+])
+def test_the_gates_and_the_readme_find_the_spec_too(
+        tmp_path, capsys, monkeypatch, command, config, stand_in):
+    """`spe1-1-ur4`, `spe1-1-sr3` — one lookup, whichever thing is asked for."""
+    tree = one_tree()
+    tree[config] = tree.pop("spec/goldspec.toml")
+    spec = _write(tmp_path, tree)
+    monkeypatch.chdir(tmp_path / stand_in)
+    assert main(command) == 0, capsys.readouterr()
+    if command:
+        assert (spec / "README.md").is_file()
+    else:
+        assert "2 of 2 chapter(s)" in capsys.readouterr().err
+
+
+@pytest.mark.proves("spe1-1", depth="wiring")
+def test_with_no_conventions_the_gates_read_spec_and_the_readme_stops(
+        tmp_path, capsys, monkeypatch):
+    """`spe1-1-sr3` — a project on the defaults writes no file and is still gated; a README is not
+    written into a directory nothing marked."""
+    spec = tmp_path / "spec"
+    spec.mkdir()
+    monkeypatch.chdir(tmp_path)
+    assert main([]) == 1
+    assert "1 fault(s) in spec" in capsys.readouterr().out
+    assert main(["--readme"]) == 2
+    said = capsys.readouterr()
+    assert said.out == "" and len(said.err.splitlines()) == 1, said
+    assert str(spec / "goldspec.toml") in said.err and not (spec / "README.md").exists()
+
+    spec.rmdir()
+    assert main([]) == 2
+    said = capsys.readouterr()
+    assert said.out == "" and len(said.err.splitlines()) == 1, said
+    assert str(tmp_path / "goldspec.toml") in said.err and "no spec directory" in said.err
+
+
+@pytest.mark.proves("spe1-1", depth="wiring")
+def test_a_readme_for_a_spec_on_the_defaults_names_the_directory(tmp_path):
+    """`spe1-1-sr4` — a bare `goldspec --tree` would not find this spec."""
+    spec = tmp_path / "spec"
+    spec.mkdir()
+    assert main(["--readme", str(spec)]) == 0
+    readme = (spec / "README.md").read_text()
+    assert "`goldspec --tree DIR`, naming this directory" in readme, readme
+    assert "as `spec`" in readme, readme
+
+
 # ---- the README a reader opens first ------------------------------------------------------------
 
 @pytest.mark.proves("spe1-1", depth="wiring")

@@ -38,8 +38,8 @@ def main(argv: list[str] | None = None) -> int:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--version", action="version", version=f"goldspec {__version__}")
     parser.add_argument("spec", nargs="?",
-                        help="the spec directory (default: spec; with --tree, found by its "
-                             f"{CONFIG_NAME}, here or in spec/)")
+                        help=f"the spec directory (default: found by its {CONFIG_NAME}, here or "
+                             "in spec/; a check with no such file reads spec/)")
     parser.add_argument(
         "--sibling", action="append", default=[], metavar="DIR",
         help="another spec directory of the same corpus, read for the elements it defines and not "
@@ -65,16 +65,25 @@ def main(argv: list[str] | None = None) -> int:
 
         return mcp.main()
 
-    if args.tree and args.spec is None:
+    if args.spec is None:
         # `spe1-1-sr3`: a reader is as likely to be standing in the spec as beside it.
         here = Path.cwd()
+        beneath = here / "spec"
         spec = locate_spec(here)
+        # Only a check falls back to the defaults: a project that took them writes no file.
+        checking = not (args.tree or args.readme)
+        if spec is None and checking and beneath.is_dir():
+            spec = beneath
         if spec is None:
-            print(f"goldspec: no {here / CONFIG_NAME} or {here / 'spec' / CONFIG_NAME} — "
-                  "to read a spec elsewhere: goldspec --tree DIR", file=sys.stderr)
+            flag = " --tree" if args.tree else " --readme" if args.readme else ""
+            print(f"goldspec: no {here / CONFIG_NAME} or {beneath / CONFIG_NAME}"
+                  f"{' and no spec directory' if checking else ''} — name the spec: "
+                  f"goldspec{flag} DIR", file=sys.stderr)
             return 2
+        if spec == beneath:
+            spec = Path("spec")  # as it is typed, so the run's lines name it that way
     else:
-        spec = Path(args.spec or "spec")
+        spec = Path(args.spec)
     if not spec.is_dir():
         parser.error(f"no spec directory at {spec} — goldspec checks a spec you have written")
 

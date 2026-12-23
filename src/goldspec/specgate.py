@@ -545,9 +545,12 @@ def readme_text(spec: Path, conv: Conventions) -> str:
              "same system is superseded: do not read it.", ""]
     if start:
         lines += [f"Start at the main flow, [{start}]({flow_link(conv, start)}).", ""]
-    lines += ["For the chapters after it, in the order to read them, run `goldspec --tree`. An "
-              "agent connected through `goldspec --mcp` calls its `chapters` tool, which returns the "
-              "same order. Read in that order, not by file name.", ""]
+    # `spe1-1-sr4`: with no conventions file, nothing finds this directory unless it is named.
+    run = "`goldspec --tree`" if config else "`goldspec --tree DIR`, naming this directory"
+    given = "" if config else ", given this directory as `spec`"
+    lines += [f"For the chapters after it, in the order to read them, run {run}. An agent "
+              f"connected through `goldspec --mcp` calls its `chapters` tool{given}, which returns "
+              "the same order. Read in that order, not by file name.", ""]
     if config is not None:
         where = config.name if config.parent == spec else f"../{config.name}"
         lines += [f"The conventions this spec is written and checked under are in "
