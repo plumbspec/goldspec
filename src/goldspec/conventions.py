@@ -130,6 +130,20 @@ def find_config(spec: Path) -> Path | None:
     return None
 
 
+def locate_spec(here: Path) -> Path | None:
+    """The spec directory a reader standing in ``here`` means, or ``None`` (`spe1-1-sr3`).
+
+    Found by its ``goldspec.toml``: in ``here``, then in ``here/spec``. A file in ``here`` is in one
+    of the two places :func:`find_config` honours — beside the spec directory or inside it — and a
+    ``spec`` directory next to it is what tells them apart.
+    """
+    here = Path(here)
+    beneath = here / "spec"
+    if (here / CONFIG_NAME).is_file():
+        return beneath if beneath.is_dir() else here
+    return beneath if (beneath / CONFIG_NAME).is_file() else None
+
+
 def conventions_for(spec: Path, siblings: tuple = ()) -> Conventions:
     """The conventions a spec directory is checked under. The one home, read by both gates.
 

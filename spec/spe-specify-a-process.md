@@ -1,6 +1,6 @@
 # spe · specify a process
 
-**Last updated** 2026-12-11 v11
+**Last updated** 2026-12-23 v12
 
 What somebody who owns a process does to write it down, so that what they decided can be argued
 with and what they left out can be found. This is the method's main flow: every other flow is one
@@ -80,6 +80,9 @@ flowchart TD
   * spe1-1-ur3 - whoever opens a spec directory finds a README in it saying that this is the
     current specification and any other describing the same system is superseded, where to start,
     and how to be handed the rest in order
+  * spe1-1-ur4 - whoever asks for the reading order is handed it, without naming a path, from the
+    directory holding the conventions file or from the project whose `spec/` holds it; anywhere else
+    they are told, in one line, where goldspec looked
 
 #### System Requirements
   * spe1-1-sr1 - the reading order is derived from the flows, never authored: each chapter once,
@@ -91,6 +94,12 @@ flowchart TD
     the main flow and sends the reader to the derived order rather than copying it, so the gate
     checks only what can go stale, that it links the flow the corpus starts from; a spec with no
     README is observed and never failed
+  * spe1-1-sr3 - asked for the reading order with no directory named, goldspec looks for the
+    conventions file in the working directory, then in `spec/` under it, and nowhere else; one found
+    in the working directory with a `spec/` directory beside it describes that directory, and with
+    none it describes the working directory itself; found in neither place, the run stops with exit
+    2 and one line naming both, never falling back to the defaults; a directory that is named is
+    read as given, with or without a conventions file
 
 #### Non-Functional Requirements
 

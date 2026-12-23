@@ -1254,6 +1254,53 @@ def test_a_chapter_sits_beneath_the_step_it_expands_not_a_sibling_that_links_it(
                                                      (2, "ord2-charge-it.md"), (2, "ord0-aside.md")]
 
 
+@pytest.mark.proves("spe1-1", depth="wiring")
+@pytest.mark.parametrize("config, stand_in", [
+    ("spec/goldspec.toml", "spec"),  # in the working directory, which is the spec
+    ("goldspec.toml", "."),          # in the working directory, describing the spec/ beside it
+    ("spec/goldspec.toml", "."),     # not in the working directory, so looked for under spec/
+])
+def test_the_tree_is_found_from_the_spec_or_the_project_that_holds_it(
+        tmp_path, capsys, monkeypatch, config, stand_in):
+    """`spe1-1-ur4`, `spe1-1-sr3` — no path typed, the same chapters from either place."""
+    tree = one_tree()
+    tree[config] = tree.pop("spec/goldspec.toml")
+    _write(tmp_path, tree)
+    monkeypatch.chdir(tmp_path / stand_in)
+    assert main(["--tree"]) == 0
+    assert _tree_lines(capsys.readouterr().out) == [(0, "ord-take-an-order.md"),
+                                                     (2, "ord2-charge-it.md")]
+
+
+@pytest.mark.proves("spe1-1", depth="wiring")
+def test_a_spec_found_where_the_reader_stands_is_called_by_its_name(tmp_path, capsys, monkeypatch):
+    """`spe1-1-sr3` — found on a real spec with no chapters yet, which was reported as `/`."""
+    (tmp_path / "sdk-spec").mkdir()
+    (tmp_path / "sdk-spec" / "goldspec.toml").write_text(TREE, encoding="utf-8")
+    monkeypatch.chdir(tmp_path / "sdk-spec")
+    assert main(["--tree"]) == 0
+    assert "no chapters in sdk-spec/ match" in capsys.readouterr().out
+
+
+@pytest.mark.proves("spe1-1", depth="wiring")
+def test_a_tree_with_no_conventions_says_where_it_looked_and_stops(tmp_path, capsys, monkeypatch):
+    """`spe1-1-ur4`, `spe1-1-sr3` — one line, both places, exit 2. The parent holds a conventions
+    file and is not searched; `spec/` holds chapters and is not read under conventions nobody
+    chose, until it is named."""
+    tree = one_tree()
+    config = tree.pop("spec/goldspec.toml")
+    here = tmp_path / "project"
+    _write(here, tree)
+    (tmp_path / "goldspec.toml").write_text(config, encoding="utf-8")
+    monkeypatch.chdir(here)
+    assert main(["--tree"]) == 2
+    said = capsys.readouterr()
+    assert said.out == "" and len(said.err.splitlines()) == 1, said
+    assert str(here / "goldspec.toml") in said.err, said.err
+    assert str(here / "spec" / "goldspec.toml") in said.err, said.err
+    assert main(["--tree", "spec"]) == 0
+
+
 # ---- the README a reader opens first ------------------------------------------------------------
 
 @pytest.mark.proves("spe1-1", depth="wiring")
