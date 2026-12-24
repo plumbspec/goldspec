@@ -142,6 +142,9 @@ def main(argv: list[str] | None = None) -> int:
     # documentation promise a reader ("the run says what it saw and you decide") were never said.
     for line in report.checked:
         print(f"goldspec: {line}", file=sys.stderr)
+    # `spe5-ur11`: the one command that is the author's next step, said once and only when there is one.
+    if report.next_step:
+        print(f"goldspec: next: {report.next_step}", file=sys.stderr)
 
     # Read straight off the report, never through `getattr(report, ..., default)`. This line spent
     # its whole life as `getattr(report, "faults", None) or []` — an attribute `Report` has never

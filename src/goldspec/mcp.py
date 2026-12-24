@@ -60,7 +60,9 @@ INSTRUCTIONS = (
     "and read the spec in the order it returns, the main flow first. Call `gates` after "
     "writing or changing a spec chapter, before writing the tests that cite it: it returns every "
     "fault with the file, the id and what to do about it, then what the run read. Faults are a "
-    "result, not an error; fix them and call it again until it reports 0.")
+    "result, not an error; fix them and call it again until it reports 0. When the result names a "
+    "next step, that is the command to run next; tests that cite the spec are run and proven with "
+    "plumb's `board`, not with the test runner alone.")
 
 
 class Tool:

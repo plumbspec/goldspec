@@ -349,6 +349,7 @@ flowchart TD
 | spe5-inf4 | In | `sibling_spec` | optional | spe1-1 |
 | spe5-inf6 | In | `story_case` | optional | spe7 |
 | spe5-inf5 | Out | `fault` | yes | derived |
+| spe5-inf7 | Out | `next_step` | optional | derived |
 
 #### User Requirements
   * spe5-ur01 - a fault names the file, the id where one applies, and what to do about it
@@ -371,6 +372,12 @@ flowchart TD
     as a test's citation is; a reference in any other form, such as a chapter's number in words,
     is not read, because nothing says it means a chapter of this spec
   * spe5-ur10 - an author or an agent with little context asks for the faults of one chapter or step
+  * spe5-ur11 - a spec that reads clean ends with the one command that is the author's next step,
+    and says nothing when there is no such step: a spec with faults is told its faults and no next
+    step, and a spec whose ids tests already cite is told nothing
+  * spe5-ur12 - an id a test cites that no chapter declares is a fault, and so is a cited
+    requirement or Information row, which names the step to cite instead; what is cited is what
+    plumb reports, and a run plumb cannot answer holds no citation to the spec, saying so
 
 #### System Requirements
   * spe5-sr01 - the gate is a pure source scan — no build, no network, no rendering
@@ -403,6 +410,12 @@ flowchart TD
     and asked again after it says they changed; a current-revision client that declares roots is
     asked inside the call, as that revision's multi-round-trip requests are; a client that names
     no folder is served the one the server was started in
+  * spe5-sr16 - the next step is derived on this run and never from a record of what an earlier
+    run said, so nothing is written to the project or anywhere else to keep it, and it withdraws
+    itself the moment the work it names is done
+  * spe5-sr17 - which ids the project's tests cite is answered by plumb, which reads citations for
+    every language; where plumb cannot answer, the run gives no next step and makes no claim about
+    citations, and never answers from a reading of its own
   * spe5-sr14 - each call runs in the folder served, so a directory given as an argument is read
     from there; among several roots the first holding a spec is served, one with a `spec` directory or
     a conventions file, or the first when none holds one, and the result says which and why

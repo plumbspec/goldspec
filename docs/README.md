@@ -24,7 +24,7 @@ copied cannot ship.
   declared where it is written, never in a list beside it. A second list of ids is a second home, and
   it drifts.
 - **A test cites the spec, never the other way round** — `@pytest.mark.proves("ch1-3")` on a test,
-  `@Proves("ch1-3")` in Java. The gate checks every cited id is declared.
+  `@Proves("ch1-3")` in Java. The gate checks every cited id is declared, asking plumb which ids the tests cite.
 - **A chapter never carries status.** What is proven is derived from a run. A status somebody typed
   is true because they typed it.
 - **An open question is anchored** to the subject it affects. Anything anchored to nothing is not
