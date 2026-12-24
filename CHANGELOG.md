@@ -2,10 +2,15 @@
 
 What each release gives you, and what to change to take it.
 
-## Unreleased
+## 0.7.0 — plumb says what your tests cite
 
-**`goldspec --help` and the README no longer carry the paragraph about plumbspec's services.** The
-command describes the tool and nothing else.
+goldspec no longer reads your tests. It asks plumb which ids they cite, holds the answer against
+your spec, and a clean spec now ends with the next thing to do. This release needs plumb 0.11.0 or
+later for the first of those.
+
+**Which ids your tests cite now comes from `plumb board --cited --json`.** goldspec no longer reads
+your `.py`, `.java`, `.kt`, `.groovy` and `.scala` files for marks itself, so a .NET project's
+citations are read for the first time, and a mark inside a string no longer counts.
 
 **A clean spec ends with its next step, and plumb says what your tests cite.** When the gates
 find no faults and no test cites the spec yet, the run ends with one line, on stderr beside what the
@@ -16,15 +21,6 @@ run read, and in the `gates` result an agent is handed:
 It is worked out on every run and kept nowhere, so it goes once a test cites the spec. A spec with
 faults gets its faults and no next step.
 
-**Which ids your tests cite now comes from `plumb board --cited --json`.** goldspec no longer reads
-your `.py`, `.java`, `.kt`, `.groovy` and `.scala` files for marks itself, so a .NET project's
-citations are read for the first time, and a mark inside a string no longer counts.
-
-**What to change.** Install a plumb that has `board --cited`. Without one the run says
-`citations not checked — plumb is not installed here` and checks nothing about citations, rather
-than reading your tests itself. A fault about a citation no longer names the file that cites it,
-because plumb reports ids and not places.
-
 **`goldspec --tree` works from inside a spec directory that holds its `goldspec.toml`.** With no directory named, it looks for
 `goldspec.toml` where you are, then in `spec/`. If neither has one it says where it looked, in one
 line, and exits `2`.
@@ -32,12 +28,22 @@ line, and exits `2`.
 **So do `goldspec`, `goldspec --readme` and the agent's tools.** With several folders open, the
 first holding a spec is served, including a folder that is the spec itself.
 
-**What to change.** A spec with no `goldspec.toml` is no longer found by `goldspec --tree`,
-`goldspec --readme` or the `chapters` tool alone: name it, `goldspec --tree spec`, or give the tool
-`spec`. Checking such a spec is unchanged.
+**`goldspec --help` and the README no longer carry the paragraph about plumbspec's services.** The
+command describes the tool and nothing else.
 
-**goldspec's own `spe5-ur1` to `spe5-ur9` are now `spe5-ur01` to `spe5-ur09`**, to make room for a
-tenth. If you cite one, add the zero.
+**What to change.**
+
+- **Install plumb 0.11.0 or later.** It is the first with `board --cited`. Without a plumb, the run
+  says `citations not checked — plumb is not installed here`, and with an older one ``this plumb
+  predates `board --cited`; upgrade it``. Either way it checks nothing about citations, rather than
+  reading your tests itself.
+- **A fault about a citation no longer names the file that cites it,** because plumb reports ids
+  and not places.
+- **A spec with no `goldspec.toml` is no longer found** by `goldspec --tree`, `goldspec --readme` or
+  the `chapters` tool alone: name it, `goldspec --tree spec`, or give the tool `spec`. Checking such
+  a spec is unchanged.
+- **goldspec's own `spe5-ur1` to `spe5-ur9` are now `spe5-ur01` to `spe5-ur09`**, to make room for
+  a tenth. If you cite one, add the zero.
 
 ## 0.6.0 — the gates as an agent's tool
 
