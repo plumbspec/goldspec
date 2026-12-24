@@ -15,6 +15,9 @@ first holding a spec is served, including a folder that is the spec itself.
 `goldspec --readme` or the `chapters` tool alone: name it, `goldspec --tree spec`, or give the tool
 `spec`. Checking such a spec is unchanged.
 
+**goldspec's own `spe5-ur1` to `spe5-ur9` are now `spe5-ur01` to `spe5-ur09`**, to make room for a
+tenth. If you cite one, add the zero.
+
 ## 0.6.0 — the gates as an agent's tool
 
 **The gates as an agent's tool are pre-alpha: try them, and expect them to change.**

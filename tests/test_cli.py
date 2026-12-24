@@ -963,7 +963,7 @@ def test_a_chapter_three_levels_down_is_held_to_its_whole_number(tmp_path, capsy
 
 @pytest.mark.proves("spe5", depth="wiring")
 def test_a_misnumbered_file_is_reported_as_misnumbered_and_nothing_else(tmp_path, capsys):
-    """`spe5-ur1` — a fault says what to do about it. A chapter whose file name carries the wrong
+    """`spe5-ur01` — a fault says what to do about it. A chapter whose file name carries the wrong
     number has steps that are drawn and connected; telling the reader they are not in the flow sends
     them to the diagram, and the namespace fault is the one that names the fix — either side."""
     tree = {"spec/chapter-2-example.md": CLEAN}
@@ -1171,7 +1171,7 @@ def test_a_padded_step_drills_into_a_file_named_for_its_number_as_written(tmp_pa
 
 @pytest.mark.proves("spe5", depth="wiring")
 def test_an_id_in_prose_that_no_chapter_declares_is_reported(tmp_path, capsys):
-    """`spe5-ur9` — a chapter whose prose names a step, a requirement or a decision that is no
+    """`spe5-ur09` — a chapter whose prose names a step, a requirement or a decision that is no
     longer there is pointing a reader at nothing; each stale id is named, in any form an id takes."""
     stale = "As ord9 asks, and ord1-ur9 says; see `ord-D7`.\n\n## Nodes"
     tree = one_tree(**{"ord-take-an-order.md": ORDERING.replace("## Nodes", stale)})
@@ -1184,7 +1184,7 @@ def test_an_id_in_prose_that_no_chapter_declares_is_reported(tmp_path, capsys):
 
 @pytest.mark.proves("spe5", depth="wiring")
 def test_prose_naming_what_the_corpus_declares_or_a_chapter_in_words_passes(tmp_path, capsys):
-    """`spe5-ur9` — an id the corpus declares, a requirement's included, reads clean; and *Chapter
+    """`spe5-ur09` — an id the corpus declares, a requirement's included, reads clean; and *Chapter
     4* in words is not read, because nothing says it means a chapter of this spec."""
     named = "As ord2 asks and ord1-ur1 says, under `ord-D1`; see Chapter 4.\n\n## Nodes"
     tree = one_tree(**{"ord-take-an-order.md": ORDERING.replace("## Nodes", named)})

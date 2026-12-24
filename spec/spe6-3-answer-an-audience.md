@@ -1,6 +1,6 @@
 # spe6-3 · answer an audience
 
-**Last updated** 2026-10-26 v2
+**Last updated** 2026-12-23 v3
 
 What somebody does to answer one of the several audiences a plan has — an executive reading budget
 and schedule, whoever asks what is actually in place, whoever asks what a change would cost —
@@ -62,8 +62,21 @@ flowchart TD
   * spe6-3-1-ur2 - each audience gets the document it needs rather than one document everybody reads
     past
   * spe6-3-1-ur3 - a view is produced for a request and kept by nobody
+  * spe6-3-1-ur4 - an author or an agent with little context is handed one step, one requirement or
+    one chapter's step titles by id, without reading a chapter file
+  * spe6-3-1-ur5 - a step is handed with what it takes to work on it: its story and requirements,
+    what it takes and gives, the titles and stories of its neighbours, and the glossary entries and
+    working notes that bear on it, so the reader assembles none of that
 
 #### System Requirements
+  * spe6-3-1-sr1 - `goldspec show ID`, and the `show` agent tool, answer a step id, a requirement or
+    unknown id, or a chapter; with none, the chapters in reading order
+  * spe6-3-1-sr2 - a part is compact plain text, never JSON and never encoded
+  * spe6-3-1-sr3 - a part stays within a stated size, and whatever is left out for it is said, with
+    the command that fetches it
+  * spe6-3-1-sr4 - a part ends with what can be asked next
+  * spe6-3-1-sr5 - a requirement is handed whole, its wrapped lines joined
+  * spe6-3-1-sr6 - a part names its chapter file, the lines it was read from and the chapter's stamp
 
 #### Non-Functional Requirements
   * spe6-3-1-nfr1 - an authored view is a second source of truth and drifts by default
@@ -73,6 +86,21 @@ flowchart TD
     in the method with no upstream source to check against, so a wrong view is undetectable in a
     way a wrong status never is; the candidates are generating wholly and verifying somehow,
     generating only the mechanical parts and authoring the drawing, or authoring and parity-checking
+  * spe6-3-1-u2 - the size a part is held to is undecided, in unit and in value: a model's context
+    is counted in tokens and the tool can count only bytes, and what an agent's own prompt and tool
+    descriptions take of that context is unmeasured; measuring one small model's first request would
+    settle it
+  * spe6-3-1-u3 - whether a neighbour's title and story are enough is unsettled: one trial on one
+    small step opened a neighbour in full to learn what an input held; the same tasks given to a
+    small local model with and without neighbours' requirements would settle it
+  * spe6-3-1-u4 - which steps are neighbours is undecided: those data passes between, those the
+    flow runs between, the parent step, or all of them, and how one in a sibling spec is handed
+  * spe6-3-1-u5 - what makes a glossary entry or a working note bear on a step is undecided, as is
+    what is dropped first when they do not fit
+  * spe6-3-1-u6 - how a reader who has no id finds the step is undecided: the list of every step's
+    title, which grows with the corpus, or a search by word
+  * spe6-3-1-u7 - whether a step is handed with the tests that cite it, so a reader implementing it
+    finds the code, is undecided
 
 
 ---

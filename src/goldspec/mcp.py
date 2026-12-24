@@ -1,4 +1,4 @@
-"""``goldspec --mcp`` — the gates, served to an agent over the Model Context Protocol (`spe5-ur8`).
+"""``goldspec --mcp`` — the gates, served to an agent over the Model Context Protocol (`spe5-ur08`).
 
 **An open standard, and no client named.** Whatever agent an author writes through, on a model
 they run themselves or one they reach, speaks the protocol; nothing here knows or prefers which.
@@ -10,7 +10,7 @@ earlier revisions open with an ``initialize`` handshake that clients in use stil
 hands back exactly what it prints: the faults and their count, then what the run read. A fault is
 derived once, so an agent and an author are never told different things.
 
-**The folder the client has open is served** (`spe5-ur8`, `spe5-sr13`, `spe5-sr14`). A client that declares roots
+**The folder the client has open is served** (`spe5-ur08`, `spe5-sr13`, `spe5-sr14`). A client that declares roots
 is asked for them — in the handshake era by a ``roots/list`` this server sends when a call needs
 them, held until the client says they changed; in the current revision inside the call itself, as
 its multi-round-trip requests are — and each call runs in the folder chosen, so the tool reads what

@@ -1,4 +1,4 @@
-"""An author writing through an agent has the gates as a tool (`spe5-ur8`, `spe5-sr11`,
+"""An author writing through an agent has the gates as a tool (`spe5-ur08`, `spe5-sr11`,
 `spe5-sr12`).
 
 Driven through ``goldspec.cli:main``, the declared entry point, in-process: the protocol's streams
@@ -226,7 +226,7 @@ def test_an_agent_asking_where_nothing_is_marked_is_told_how_to_name_it(monkeypa
 
 
 # ----------------------------------------------------------------------------------------------
-# The folder the client has open (`spe5-ur8`, `spe5-sr13`, `spe5-sr14`)
+# The folder the client has open (`spe5-ur08`, `spe5-sr13`, `spe5-sr14`)
 
 
 def _served(*messages) -> list[dict]:
@@ -340,7 +340,7 @@ def test_a_client_that_names_no_folder_is_served_the_one_the_server_started_in(t
 
 @pytest.mark.proves("spe5", depth="wiring")
 def test_the_gates_check_the_spec_of_the_folder_the_client_has_open(monkeypatch, tmp_path):
-    """`spe5-ur8`: a client that starts its servers with no project folder still has its project's
+    """`spe5-ur08`: a client that starts its servers with no project folder still has its project's
     spec gated, and no path was typed for it."""
     monkeypatch.chdir(tmp_path)
     answers = _serve(monkeypatch, *_initialize(), _call(1, "gates"), _roots(1, tmp_path, REPO))
