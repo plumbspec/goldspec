@@ -1,6 +1,6 @@
 # spe · specify a process
 
-**Last updated** 2026-12-23 v12
+**Last updated** 2026-12-23 v13
 
 What somebody who owns a process does to write it down, so that what they decided can be argued
 with and what they left out can be found. This is the method's main flow: every other flow is one
@@ -83,6 +83,9 @@ flowchart TD
   * spe1-1-ur4 - whoever asks for the reading order, the gates or the README is served, without
     naming a path, from the directory holding the conventions file or from the project whose `spec/`
     holds it; where goldspec finds no spec it says, in one line, where it looked
+  * spe1-1-ur5 - whoever has too little context to read a chapter, an agent on a small model above
+    all, is told how to ask for one part of the spec by every place it looks first: the README, the
+    command's help and the agent tools' descriptions
 
 #### System Requirements
   * spe1-1-sr1 - the reading order is derived from the flows, never authored: each chapter once,
@@ -254,9 +257,21 @@ flowchart TD
   * spe4-ur4 - an unknown says what is undecided and what would settle it, and hangs off the step
     it affects
   * spe4-ur5 - a value known to exist and not yet measured is stated with what would confirm it
+  * spe4-ur6 - an author or an agent replaces one requirement, or adds one to a step, by id and
+    without rewriting the chapter
+  * spe4-ur7 - a gap found while implementing is recorded by the same one call, as an unknown on the
+    step it affects
 
 #### System Requirements
   * spe4-sr1 - there is no section for constraints anywhere; a constraint sits with its step
+  * spe4-sr2 - `goldspec set ID TEXT` replaces the whole of one requirement or unknown, and
+    `goldspec add STEP KIND TEXT` adds one; the agent tools do the same
+  * spe4-sr3 - the tool picks the number of what it adds, one nothing carries or cites
+  * spe4-sr4 - a change answers with the faults it introduced and no others
+  * spe4-sr5 - a change that cannot be made leaves the chapter byte for byte as it was
+  * spe4-sr6 - an addition whose number is wider than those already there renumbers that step's
+    requirements of its kind, and every citation of them in the corpus and its tests, in one pass, as
+    spe6-2-2-sr3 holds: the spec is written as it should be, and what cites it follows
 
 #### Non-Functional Requirements
   * spe4-nfr1 - if the story and the requirements are complete, there is no prose left to write
@@ -268,6 +283,20 @@ flowchart TD
     chapter
 
 #### Unknowns
+  * spe4-u1 - how a person ratifies what a change made by an agent did to a claim, as spe6-2-4-ur2
+    requires, is undecided: by reviewing the diff, or by a step of its own
+  * spe4-u2 - removing or superseding a requirement by id is undecided: spe6-2-5 records what
+    replaced a claim as data, which goldspec does not yet keep; offering no removal until it does is
+    one answer
+  * spe4-u3 - whether a story, an information row, the flow drawing or a whole step is changed by id
+    is undecided
+  * spe4-u4 - whether a change moves the chapter's stamp is undecided: spe6-sr1 derives it from the
+    commit where there is one, and the chapters carry it as a written line
+  * spe4-u5 - what happens when the text being replaced changed after it was read is undecided: the
+    later write wins, or a change names the text it was made against and is refused when stale
+  * spe4-u6 - what renumbering does about a citation the tool cannot rewrite, in another repository
+    or in a document outside the corpus, is undecided: naming each one it can see, or leaving its
+    owner to find it
 
 
 ---
@@ -322,25 +351,26 @@ flowchart TD
 | spe5-inf5 | Out | `fault` | yes | derived |
 
 #### User Requirements
-  * spe5-ur1 - a fault names the file, the id where one applies, and what to do about it
-  * spe5-ur2 - every input a step takes is an earlier step's output, handed in by a parent, or
+  * spe5-ur01 - a fault names the file, the id where one applies, and what to do about it
+  * spe5-ur02 - every input a step takes is an earlier step's output, handed in by a parent, or
     arrived from outside
-  * spe5-ur3 - information that accumulates and no later step consumes is reported
-  * spe5-ur4 - something a step takes that nothing anywhere defines is a fault, after the
+  * spe5-ur03 - information that accumulates and no later step consumes is reported
+  * spe5-ur04 - something a step takes that nothing anywhere defines is a fault, after the
     corpus's siblings have been read
-  * spe5-ur5 - a flow is checked closed: reachable from its start, terminating on every path,
+  * spe5-ur05 - a flow is checked closed: reachable from its start, terminating on every path,
     every declared step placed, every decision arm handled
-  * spe5-ur6 - a requirement or a row that names something the chapter already has as a step is
+  * spe5-ur06 - a requirement or a row that names something the chapter already has as a step is
     reported
-  * spe5-ur7 - a link to a flow file that is not in the corpus is reported, so a hand-off to a
+  * spe5-ur07 - a link to a flow file that is not in the corpus is reported, so a hand-off to a
     chapter nobody wrote is never mistaken for one that exists
-  * spe5-ur8 - an author who writes through an agent, on a model they run themselves or one they
+  * spe5-ur08 - an author who writes through an agent, on a model they run themselves or one they
     reach, has the agent run the gates as a tool through the Model Context Protocol, the open
     standard agent clients speak, and the agent reads the faults the author would, for the spec of
     the folder its client has open, so no path is typed, as plumb-ops' ins5-ur1 asks
-  * spe5-ur9 - an id a chapter's prose names in this spec's namespace is one the corpus declares,
+  * spe5-ur09 - an id a chapter's prose names in this spec's namespace is one the corpus declares,
     as a test's citation is; a reference in any other form, such as a chapter's number in words,
     is not read, because nothing says it means a chapter of this spec
+  * spe5-ur10 - an author or an agent with little context asks for the faults of one chapter or step
 
 #### System Requirements
   * spe5-sr01 - the gate is a pure source scan — no build, no network, no rendering
@@ -376,6 +406,8 @@ flowchart TD
   * spe5-sr14 - each call runs in the folder served, so a directory given as an argument is read
     from there; among several roots the first holding a spec is served, one with a `spec` directory or
     a conventions file, or the first when none holds one, and the result says which and why
+  * spe5-sr15 - the agent is handed the faults and their count first, and what the run read and
+    observed only when it asks
 
 #### Non-Functional Requirements
   * spe5-nfr1 - a gate reports what it can decide and never what it would have to judge

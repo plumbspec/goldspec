@@ -297,7 +297,7 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
                     f"{subject} is cited by {where[0]} and declared nowhere in {spec.name}/ — a "
                     f"citation to a subject nobody wrote down reads as authoritative as any other")
 
-    # `spe5-ur9` — what a chapter's prose names, held to what the corpus declares, as a test's
+    # `spe5-ur09` — what a chapter's prose names, held to what the corpus declares, as a test's
     # citation is. Only an id in this spec's namespace is read: it is the one form of reference the
     # method prescribes, so it is the one that certainly means a chapter of this spec. *Chapter 4*
     # in words may mean a book's. A requirement or a row may be named in prose though a test may
@@ -352,7 +352,7 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
 
 
 def _dangling(spec: Path, conv: Conventions, report: Report) -> None:
-    """A link to a flow file the corpus does not have (`spe5-ur7`).
+    """A link to a flow file the corpus does not have (`spe5-ur07`).
 
     Named because a link is how a hand-off is reached: one pointing at a chapter nobody wrote, or
     at a misspelling of one, reads as reaching it when nothing is there.

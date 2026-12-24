@@ -60,7 +60,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.mcp:
-        # `spe5-ur8`: the gates as a tool, for an author writing through an agent.
+        # `spe5-ur08`: the gates as a tool, for an author writing through an agent.
         from goldspec import mcp
 
         return mcp.main()
