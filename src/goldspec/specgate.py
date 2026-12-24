@@ -39,22 +39,8 @@ from pathlib import Path
 # remove, at the smallest possible scale and inside its own tool.
 from goldspec.conventions import Conventions
 
-#: Where a citation can be written, in the languages the tool speaks. A citation is a marker and an
-#: id; the shapes differ and the question does not. Listed rather than inferred: guessing at a
-#: citation is how a scan reports a subject as uncited because it did not recognise the syntax.
-CITATION_PATTERNS = (
-    # @pytest.mark.proves("ID") / .informs("ID")
-    r'mark\.(?:proves|informs)\(\s*["\']([^"\']+)["\']',
-    # @Proves(value = "ID") / @Informs("ID") — Java, with or without the member name
-    r'@(?:Proves|Informs)\(\s*(?:value\s*=\s*)?"([^"]+)"',
-)
-
-#: Where citations are looked for. A source tree, not a build output.
-SOURCE_SUFFIXES = (".py", ".java", ".kt", ".groovy", ".scala")
-
-SKIP_DIRS = {".git", "target", "build", "node_modules", "__pycache__", ".venv", "venv", "dist"}
-
-
+#: What a clean spec nothing cites ends with (`spe5-ur11`): one command, teaching no method.
+NEXT_AFTER_CLEAN = ("write tests that cite this spec's ids, then prove them with: plumb board")
 
 
 @dataclass
@@ -64,28 +50,13 @@ class Report:
 
     checked: list[str] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
+    #: The one command that is the author's next step, or empty when there is none (`spe5-ur11`).
+    #: Derived on each run from what the folder holds and never kept anywhere (`spe5-sr16`).
+    next_step: str = ""
 
     @property
     def ok(self) -> bool:
         return not self.problems
-
-
-def cited_subjects(root: Path) -> dict[str, list[str]]:
-    """Every subject id cited anywhere under `root`, and where. Language-independent by pattern."""
-    found: dict[str, list[str]] = {}
-    for path in sorted(root.rglob("*")):
-        if path.is_dir() or path.suffix not in SOURCE_SUFFIXES:
-            continue
-        if any(part in SKIP_DIRS for part in path.parts):
-            continue
-        try:
-            text = path.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        for pattern in CITATION_PATTERNS:
-            for cited in re.findall(pattern, text):
-                found.setdefault(cited, []).append(str(path.relative_to(root)))
-    return found
 
 
 # ---- the spec-directory tier ------------------------------------------------------------------
@@ -200,9 +171,11 @@ def _named_anywhere(spec: Path, conv: Conventions) -> set:
 def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None = None) -> Report:
     """Everything that needs the prose half: declaration, placement, citation, unknowns, flows.
 
-    ``cited_from`` is the source tree whose citations are held against this spec — the repository
-    root, usually. Left out, that check does not run and the report says so: a spec is checkable
-    on its own, and a project keeping its spec somewhere else entirely still gets the rest.
+    ``cited_from`` is the project whose tests' citations are held against this spec — the
+    repository root, usually — and what is cited is what plumb says it is (`spe5-sr17`). Left out,
+    or where plumb cannot answer, that check does not run and the report says so: a spec is
+    checkable on its own, and a project keeping its spec somewhere else entirely still gets the
+    rest.
     """
     from goldspec import nodes as node_format
     from goldspec.flowcheck import faults, terminals
@@ -268,13 +241,21 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
     # the spec against something authored independently of it. Scoped to this spec's namespace,
     # because a repository may carry several (`ch2-15`) and a citation into another one is not
     # this spec's to answer for.
+    ours = re.compile(rf"{conv.namespace}\d")
+    cited: frozenset[str] | None = None
     if cited_from is None:
-        report.checked.append("citations not checked — no source tree given")
+        report.checked.append("citations not checked — no project given")
     else:
-        ours = re.compile(rf"{conv.namespace}\d")
+        from goldspec import cited as plumb_cited
+
+        answer = plumb_cited.ask(cited_from)
+        cited = answer.ids
+        if cited is None:
+            report.checked.append(f"citations not checked — {answer.why}")
+        else:
+            report.checked.append(f"{len(cited)} cited id(s), as plumb reads them in {cited_from}")
+    if cited is not None:
         known = set(subjects)
-        cited = cited_subjects(cited_from)
-        report.checked.append(f"{len(cited)} cited id(s) read from {cited_from}")
         # What a test cannot cite, by owner: a requirement or a row is a constraint *on* a step,
         # and the step is what a test proves. Said as that, not as "declared nowhere" — the id was
         # plainly written down, and telling a reader it was not sends them looking for a typo.
@@ -286,15 +267,15 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
                 owned.update({r.id: (node.id, "a requirement") for r in node.requirements
                               if r.kind != "u"})
                 owned.update({row.row_id: (node.id, "an Information row") for row in node.rows})
-        for subject, where in sorted(cited.items()):
+        for subject in sorted(cited):
             if ours.match(subject) and subject not in known and subject in owned:
                 step, what = owned[subject]
                 report.problems.append(
-                    f"{subject} is cited by {where[0]} and is {what} of {step}, and a test cites "
+                    f"{subject} is cited by a test and is {what} of {step}, and a test cites "
                     f"the step — cite {step} instead")
             elif ours.match(subject) and subject not in known:
                 report.problems.append(
-                    f"{subject} is cited by {where[0]} and declared nowhere in {spec.name}/ — a "
+                    f"{subject} is cited by a test and declared nowhere in {spec.name}/ — a "
                     f"citation to a subject nobody wrote down reads as authoritative as any other")
 
     # `spe5-ur09` — what a chapter's prose names, held to what the corpus declares, as a test's
@@ -348,6 +329,9 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
     _readme(spec, conv, report)
     _cases(spec, conv, report)
     _dangling(spec, conv, report)
+    # `spe5-ur11`: only a spec that reads clean, and only where plumb said nothing here is cited.
+    if report.ok and cited is not None and not any(ours.match(one) for one in cited):
+        report.next_step = NEXT_AFTER_CLEAN
     return report
 
 

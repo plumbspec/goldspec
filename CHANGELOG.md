@@ -4,6 +4,24 @@ What each release gives you, and what to change to take it.
 
 ## Unreleased
 
+**A clean spec ends with its next step, and plumb says what your tests cite.** When the gates
+find no faults and no test cites the spec yet, the run ends with one line, on stderr beside what the
+run read, and in the `gates` result an agent is handed:
+
+    goldspec: next: write tests that cite this spec's ids, then prove them with: plumb board
+
+It is worked out on every run and kept nowhere, so it goes once a test cites the spec. A spec with
+faults gets its faults and no next step.
+
+**Which ids your tests cite now comes from `plumb board --cited --json`.** goldspec no longer reads
+your `.py`, `.java`, `.kt`, `.groovy` and `.scala` files for marks itself, so a .NET project's
+citations are read for the first time, and a mark inside a string no longer counts.
+
+**What to change.** Install a plumb that has `board --cited`. Without one the run says
+`citations not checked — plumb is not installed here` and checks nothing about citations, rather
+than reading your tests itself. A fault about a citation no longer names the file that cites it,
+because plumb reports ids and not places.
+
 **`goldspec --tree` works from inside a spec directory that holds its `goldspec.toml`.** With no directory named, it looks for
 `goldspec.toml` where you are, then in `spec/`. If neither has one it says where it looked, in one
 line, and exits `2`.

@@ -868,7 +868,7 @@ Run from `docs/example/`, the worked example gives:
     goldspec: conventions from goldspec.toml
     goldspec: conventions: ids namespaced 'ch', flows in chapter-*.md, main flow chapter-1-ordering.md
     goldspec: 14 subject(s) declared in spec/
-    goldspec: 0 cited id(s) read from .
+    goldspec: 0 cited id(s), as plumb reads them in .
     goldspec: 2 process flow(s) render
     goldspec: 2 of 2 chapter(s) in the node format, 8 node(s)
     goldspec: chapter-1-ordering.md: 2 observation(s) — an element nothing downstream takes …
@@ -1040,27 +1040,37 @@ mark it sits under.
 silently drops `ch1-4`. To cite two, stack two marks. Keyword arguments such as `depth="wiring"`
 are read by Plumb, not by goldspec.
 
-**Where the gate looks:** the directory that holds your spec directory — usually the repository
-root — and everything under it. It reads every `.py`, `.java`, `.kt`, `.groovy` and `.scala` file
-and skips `.git`, `target`, `build`, `node_modules`, `__pycache__`, `.venv`, `venv` and `dist`.
-Only the mark form counts: an id in a comment, a docstring or a plain string is not a citation. The
-mark is matched as text, though, so a commented-out mark still counts — delete it instead.
+**Plumb says what is cited.** goldspec reads no test. It asks `plumb board --cited --json` in the
+directory that holds your spec directory — usually the repository root — and holds the ids plumb
+reports against the spec. Plumb reads a citation in each language through its own adapter, so
+Python marks, Java `@Proves` and .NET `[Proves]` all count, and a mark inside a comment, a docstring
+or a plain string does not. With no plumb, or one that cannot read your tests, the run says so and
+checks nothing about citations; it does not read the tests itself:
+
+    goldspec: citations not checked — plumb is not installed here
 
 **What it refuses.** Only ids in this spec's namespace are checked; an id from another namespace is
 left to the spec that owns it. A cited id no chapter declares is a fault, and so is a cited
 requirement or Information row, because a test proves the step they constrain:
 
-    ch1-9 is cited by tests/test_orders.py and declared nowhere in spec/ — a citation to a
+    ch1-9 is cited by a test and declared nowhere in spec/ — a citation to a
       subject nobody wrote down reads as authoritative as any other
-    ch1-1-ur1 is cited by tests/test_orders.py and is a requirement of ch1-1, and a test cites
+    ch1-1-ur1 is cited by a test and is a requirement of ch1-1, and a test cites
       the step — cite ch1-1 instead
 
-**Read the count.** The run prints how many distinct ids it found, in any namespace:
+**Read the count.** The run prints how many distinct ids plumb reported, in any namespace:
 
-    goldspec: 3 cited id(s) read from .
+    goldspec: 3 cited id(s), as plumb reads them in .
 
-A `0` there when you have marked tests means the gate did not recognise them — the mark is spelled
-some other way, or the files are not under the spec directory's parent.
+A `0` there when you have marked tests means plumb did not recognise them — the mark is spelled
+some other way, or the project's `plumb.toml` does not name the adapter your tests use.
+
+**The next step.** A spec that reads clean and that no test cites yet ends with one line:
+
+    goldspec: next: write tests that cite this spec's ids, then prove them with: plumb board
+
+It is worked out on every run and kept nowhere, so it disappears the moment a test cites the spec.
+A spec with faults is told its faults and no next step.
 
 **Register the marks under plain pytest.** When Plumb runs your tests, its adapter registers
 `proves` and `informs`. Run by pytest alone, every marked test raises `PytestUnknownMarkWarning`
