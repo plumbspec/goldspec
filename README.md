@@ -22,13 +22,6 @@ goldspec runs on Python 3.9 or later.
 says where each part of it goes — steps, requirements, open questions, measured numbers — and what
 is dropped.
 
-**plumbspec's services** — what is free, what is paid, and how to reach each — are listed at
-[plumbspec.org](https://plumbspec.org). Enrolling is plumb's: run this on the machine you are
-enrolling, then press **Add this machine** in the mail the service sends. Nothing is copied, saved or
-placed by hand:
-
-    plumb account open --email you@example.com
-
 **Already using it?** [CHANGELOG.md](CHANGELOG.md) says what each release changed and whether
 taking it asks anything of you.
 
