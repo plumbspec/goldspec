@@ -4,6 +4,9 @@ What each release gives you, and what to change to take it.
 
 ## Unreleased
 
+**`goldspec --help` and the README no longer carry the paragraph about plumbspec's services.** The
+command describes the tool and nothing else.
+
 **A clean spec ends with its next step, and plumb says what your tests cite.** When the gates
 find no faults and no test cites the spec yet, the run ends with one line, on stderr beside what the
 run read, and in the `gates` result an agent is handed:
