@@ -2,15 +2,12 @@
 
 What each release gives you, and what to change to take it.
 
-## 0.7.0 — plumb says what your tests cite
+## 0.8.0 — goldspec show hands back one part of the spec
 
-goldspec no longer reads your tests. It asks plumb which ids they cite, holds the answer against
-your spec, and a clean spec now ends with the next thing to do. This release needs plumb 0.11.0 or
-later for the first of those.
-
-**Which ids your tests cite now comes from `plumb board --cited --json`.** goldspec no longer reads
-your `.py`, `.java`, `.kt`, `.groovy` and `.scala` files for marks itself, so a .NET project's
-citations are read for the first time, and a mark inside a string no longer counts.
+An agent, or a person, can now ask for one step, one requirement or one decision and be given just
+that, with where it came from and where else it is named, without reading the chapter. It needs
+plumb 0.11.0 or later, as 0.7.0 did, for the citations. 0.7.0 was tagged and never published, so
+this release carries it: read its entry below as well.
 
 **`goldspec show ID` prints one part of the spec, so a chapter need not be read.** ID is a step
 (`ord2`), a requirement or an unknown (`ord2-ur1`), or a chapter's file name (`ord-take-an-order.md`);
@@ -33,6 +30,16 @@ the spec`. It reads the spec; a test that cites an id is plumb's to say, with `p
 names nothing is said in its place and the others are still answered. The spec is read once however
 many are asked, which is most of what asking for one costs: on this repository's spec, eight ids as
 eight commands took about 740 ms and as one command about 140 ms.
+
+## 0.7.0 — plumb says what your tests cite
+
+goldspec no longer reads your tests. It asks plumb which ids they cite, holds the answer against
+your spec, and a clean spec now ends with the next thing to do. This release needs plumb 0.11.0 or
+later for the first of those.
+
+**Which ids your tests cite now comes from `plumb board --cited --json`.** goldspec no longer reads
+your `.py`, `.java`, `.kt`, `.groovy` and `.scala` files for marks itself, so a .NET project's
+citations are read for the first time, and a mark inside a string no longer counts.
 
 **A clean spec ends with its next step, and plumb says what your tests cite.** When the gates
 find no faults and no test cites the spec yet, the run ends with one line, on stderr beside what the
