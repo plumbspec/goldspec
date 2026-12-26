@@ -12,6 +12,17 @@ later for the first of those.
 your `.py`, `.java`, `.kt`, `.groovy` and `.scala` files for marks itself, so a .NET project's
 citations are read for the first time, and a mark inside a string no longer counts.
 
+**`goldspec show ID` prints one part of the spec, so a chapter need not be read.** ID is a step
+(`ord2`), a requirement or an unknown (`ord2-ur1`), or a chapter's file name (`ord-take-an-order.md`);
+with none, it lists the chapters in reading order. A step comes with its story, what it takes and
+gives, its requirements, and the title and story of the steps the flow runs either side of it. A
+requirement comes whole, its wrapped lines joined. Every part is plain text of at most 4000 bytes,
+names the file and lines it was read from and the chapter's stamp, says what it left out to stay
+small and the `goldspec show` that fetches it, and ends with `Ask next:`. An agent calls the same
+as the `show` tool.
+
+    $ goldspec show ord2-ur1 --spec spec
+
 **A clean spec ends with its next step, and plumb says what your tests cite.** When the gates
 find no faults and no test cites the spec yet, the run ends with one line, on stderr beside what the
 run read, and in the `gates` result an agent is handed:

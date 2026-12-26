@@ -55,7 +55,7 @@ def test_a_client_of_either_era_is_served(monkeypatch):
     answers = _serve(monkeypatch, _request(1, "server/discover"), _request(2, "tools/list"))
     assert MODERN in answers[1]["result"]["supportedVersions"]
     assert answers[1]["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["name"] == "goldspec"
-    assert [t["name"] for t in answers[2]["result"]["tools"]] == ["chapters", "gates"]
+    assert [t["name"] for t in answers[2]["result"]["tools"]] == ["chapters", "show", "gates"]
     assert all("Writes nothing" in t["description"] for t in answers[2]["result"]["tools"])
 
     answers = _serve(monkeypatch,
@@ -65,7 +65,7 @@ def test_a_client_of_either_era_is_served(monkeypatch):
                      {"jsonrpc": "2.0", "method": "notifications/initialized"},
                      {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
     assert answers[1]["result"]["protocolVersion"] == LEGACY
-    assert [t["name"] for t in answers[2]["result"]["tools"]] == ["chapters", "gates"]
+    assert [t["name"] for t in answers[2]["result"]["tools"]] == ["chapters", "show", "gates"]
 
     refused = _serve(monkeypatch, _request(1, "tools/list", version="1900-01-01"))[1]["error"]
     assert refused["code"] == -32022 and MODERN in refused["data"]["supported"]

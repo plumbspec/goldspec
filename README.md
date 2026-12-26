@@ -81,12 +81,17 @@ neither has one it says where it looked and exits `2`. A spec on the defaults, w
 `goldspec --readme`, which finds the spec the same way, writes a README into it saying it is the current
 spec and linking the main flow, so whoever opens the directory first knows where to start.
 
+**Too little context to read a chapter?** `goldspec show ID` prints one part of the spec as plain text: a
+step with its story, requirements and neighbours, a requirement or unknown whole, or a chapter's step
+titles. With no ID it lists the chapters. Each part names the file and lines it came from and ends
+with what to ask next. An agent calls it as the `show` tool.
+
 **Writing through an agent?** `goldspec --mcp` serves the gates to any agent client over the
 [Model Context Protocol](https://modelcontextprotocol.io), the open standard agent clients speak, on
 stdin and stdout. Configure your client to start it — most take it as
-`{"command": "goldspec", "args": ["--mcp"]}` — and the agent gets two tools. `chapters` is the
+`{"command": "goldspec", "args": ["--mcp"]}` — and the agent gets three tools. `chapters` is the
 reading order `--tree` prints, so an agent starts at the main flow rather than at whichever file name
-sorts first. `gates` is the faults exactly as the command prints them, then what the run read. A spec with faults is a result to act
+sorts first. `show` is `goldspec show`. `gates` is the faults exactly as the command prints them, then what the run read. A spec with faults is a result to act
 on, not an error. It writes nothing, opens no port and needs nothing beyond goldspec itself. Both tools read
 the spec of the folder your client has open, so you type no path: a client that shares its open
 folders is asked for them; with several open, the first holding a spec is read and the

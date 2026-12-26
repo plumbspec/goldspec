@@ -534,7 +534,9 @@ def readme_text(spec: Path, conv: Conventions) -> str:
     given = "" if config else ", given this directory as `spec`"
     lines += [f"For the chapters after it, in the order to read them, run {run}. An agent "
               f"connected through `goldspec --mcp` calls its `chapters` tool{given}, which returns "
-              "the same order. Read in that order, not by file name.", ""]
+              "the same order. Read in that order, not by file name.", "",
+              "To read one part and not a whole chapter, run `goldspec show ID` with a step, a "
+              "requirement or a chapter's file name; the agent's `show` tool does the same.", ""]
     if config is not None:
         where = config.name if config.parent == spec else f"../{config.name}"
         lines += [f"The conventions this spec is written and checked under are in "

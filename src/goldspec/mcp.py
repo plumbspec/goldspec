@@ -57,7 +57,8 @@ ROOTS_WAIT = 60.0
 
 INSTRUCTIONS = (
     "goldspec checks a written specification against its method's gates. Call `chapters` first, "
-    "and read the spec in the order it returns, the main flow first. Call `gates` after "
+    "and read the spec in the order it returns, the main flow first; to read one part and not a "
+    "whole chapter, call `show` with a step, a requirement or a chapter's file name. Call `gates` after "
     "writing or changing a spec chapter, before writing the tests that cite it: it returns every "
     "fault with the file, the id and what to do about it, then what the run read. Faults are a "
     "result, not an error; fix them and call it again until it reports 0. When the result names a "
@@ -361,6 +362,17 @@ def _gates(arguments: dict) -> tuple[str, bool]:
     return f"{printed.rstrip()}\n\nWhat the run read, and saw:\n{read}", False
 
 
+def _show(arguments: dict) -> tuple[str, bool]:
+    argv = ["show", *([arguments["id"]] if arguments.get("id") else [])]
+    if "spec" in arguments:
+        argv += ["--spec", arguments["spec"]]
+    code, printed, said = _run_cli(argv)
+    if code != 0:
+        last = said.strip().splitlines()[-1:] or ["the command exited without a word"]
+        return last[0], True
+    return printed.rstrip(), False
+
+
 def _chapters(arguments: dict) -> tuple[str, bool]:
     named = [arguments["spec"]] if "spec" in arguments else []
     code, printed, said = _run_cli([*named, "--tree"])
@@ -375,12 +387,26 @@ TOOLS = [
     Tool("chapters", "List the chapters in reading order",
          "This project's spec chapters in the order to read them: the main flow first, then each "
          "chapter beneath the step it expands, and any chapter nothing reaches last. Call it with "
-         "no arguments before reading the spec, and read in this order, not by file name. Writes "
-         "nothing.",
+         "no arguments before reading the spec, and read in this order, not by file name. To read "
+         "one part of it, call `show`. Writes nothing.",
          {"spec": {"type": "string",
                    "description": "omit to list this project's spec; give a directory only to "
                                   "list a different one"}},
          [], _chapters),
+    Tool("show", "Read one part of the spec",
+         "One part of this project's spec as compact plain text, so a chapter need not be read: a "
+         "step by its id, a requirement or an unknown by its id, or a chapter by its file name "
+         "for its step titles. A step comes with its story, what it takes and gives, its "
+         "requirements and its neighbours. With no id, the chapters in reading order. Every part "
+         "says the file and lines it was read from, says what it left out to stay small and the "
+         "call that fetches it, and ends with what to ask next. Writes nothing.",
+         {"id": {"type": "string",
+                 "description": "omit to list the chapters; otherwise a step, a requirement or "
+                                "unknown, or a chapter file name"},
+          "spec": {"type": "string",
+                   "description": "omit to read this project's spec; give a directory only to "
+                                  "read a different one"}},
+         [], _show),
     Tool("gates", "Run the spec gates",
          "Run the method's gates over this project's spec; call it with no arguments. Returns "
          "every fault — the file, the id and what to do — and the count, then what the run read "
