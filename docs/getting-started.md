@@ -856,7 +856,7 @@ naming it, `goldspec --tree spec`. For the worked example, from `docs/example/`:
 **`goldspec show ID` prints one part of the spec** for a reader with too little context to read a chapter:
 a step (`ord2`) with its story, what it takes and gives, its requirements and the title and story of
 its neighbours; a requirement, unknown, decision or parameter (`ord2-ur1`, `ord-P1`) whole; a chapter's file name, for its step titles.
-Every part but a chapter's ends by saying which steps name its id, by line. With no ID it lists the chapters in reading order. A part is at most 4000 bytes, names the file and
+Give several ids and each is answered in the order asked, set apart by a line of `---`. Every part but a chapter's ends by saying which steps name its id, by line. With no ID it lists the chapters in reading order. A part is at most 4000 bytes, names the file and
 lines it was read from and the chapter's stamp, says what it left out and the command that fetches
 it, and ends with what to ask next.
 

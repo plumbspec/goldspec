@@ -28,6 +28,12 @@ is stated under. Every part now says where else its id is named, by step and lin
 the gate holds a named id to: `Named in: ord3 (62), ord4 (80, 91)`, or `Named in: nowhere else in
 the spec`. It reads the spec; a test that cites an id is plumb's to say, with `plumb board --cited`.
 
+**`goldspec show` takes several ids**, `goldspec show ord1 ord2-ur1 ord-P1`, and the `show` tool takes
+`ids`. Each part is as it would be alone, in the order asked, set apart by a line of `---`; an id that
+names nothing is said in its place and the others are still answered. The spec is read once however
+many are asked, which is most of what asking for one costs: on this repository's spec, eight ids as
+eight commands took about 740 ms and as one command about 140 ms.
+
 **A clean spec ends with its next step, and plumb says what your tests cite.** When the gates
 find no faults and no test cites the spec yet, the run ends with one line, on stderr beside what the
 run read, and in the `gates` result an agent is handed:

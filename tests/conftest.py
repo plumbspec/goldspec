@@ -65,3 +65,24 @@ def plumb_says(tmp_path_factory, monkeypatch):
             shim = _install(tmp_path_factory.mktemp("plumb-says"), body)
             monkeypatch.setenv("PATH", f"{shim}{os.pathsep}{os.environ['PATH']}")
     return install
+
+
+# Slow tests: ones that measure rather than check. They are collected and skipped unless asked for
+# with `--slow`, so a board or a suite run does not pay for them and a person who wants the numbers
+# runs `pytest --slow tests/test_show_speed.py -s`.
+def pytest_addoption(parser):
+    parser.addoption("--slow", action="store_true", default=False,
+                     help="also run the slow tests, which measure time")
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "slow: measures time; runs only with --slow")
+
+
+def pytest_collection_modifyitems(config, items):
+    if config.getoption("--slow"):
+        return
+    skip = pytest.mark.skip(reason="a slow test: run with --slow")
+    for item in items:
+        if "slow" in item.keywords:
+            item.add_marker(skip)

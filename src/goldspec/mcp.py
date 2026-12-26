@@ -363,14 +363,17 @@ def _gates(arguments: dict) -> tuple[str, bool]:
 
 
 def _show(arguments: dict) -> tuple[str, bool]:
-    argv = ["show", *([arguments["id"]] if arguments.get("id") else [])]
+    asked = [arguments["id"]] if arguments.get("id") else []
+    argv = ["show", *asked, *arguments.get("ids", [])]
     if "spec" in arguments:
         argv += ["--spec", arguments["spec"]]
     code, printed, said = _run_cli(argv)
-    if code != 0:
-        last = said.strip().splitlines()[-1:] or ["the command exited without a word"]
-        return last[0], True
-    return printed.rstrip(), False
+    if code == 0 or (code == 1 and printed.strip()):
+        # Several ids and one named nothing: the others were answered, and the one that was not is
+        # said in its place, so what was found is a result and not an error.
+        return printed.rstrip(), False
+    last = said.strip().splitlines()[-1:] or ["the command exited without a word"]
+    return last[0], True
 
 
 def _chapters(arguments: dict) -> tuple[str, bool]:
@@ -394,13 +397,16 @@ TOOLS = [
                                   "list a different one"}},
          [], _chapters),
     Tool("show", "Read one part of the spec",
-         "One part of this project's spec as compact plain text, so a chapter need not be read: a "
+         "One part, or several in one call, of this project's spec as compact plain text, so a chapter need not be read: a "
          "step by its id, a requirement or an unknown by its id, or a chapter by its file name "
          "for its step titles. A step comes with its story, what it takes and gives, its "
          "requirements and its neighbours. With no id, the chapters in reading order. Every part "
          "says the file and lines it was read from, says what it left out to stay small and the "
          "call that fetches it, and ends with what to ask next. Writes nothing.",
-         {"id": {"type": "string",
+         {"ids": {"type": "array", "items": {"type": "string"},
+                  "description": "omit unless several parts are wanted: each is answered in the "
+                                 "order given, in one call, so the spec is read once"},
+          "id": {"type": "string",
                  "description": "omit to list the chapters; otherwise a step, a requirement or "
                                 "unknown, or a chapter file name"},
           "spec": {"type": "string",

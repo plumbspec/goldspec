@@ -372,3 +372,51 @@ def test_a_part_says_where_its_id_is_named(tmp_path, capsys):
     assert named("ord3") == "Named in: nowhere else in the spec"
     # and the line stays in the part's own size
     assert named("ord-P2") == "Named in: nowhere else in the spec"
+
+
+@pytest.mark.proves("spe6-3-1", depth="wiring")
+def test_several_ids_are_answered_in_the_order_asked_each_as_it_would_be_alone(tmp_path, capsys):
+    """`spe6-3-1-sr9` — set apart by a rule."""
+    spec = _corpus(tmp_path)
+    alone = {i: _show(capsys, spec, i)[1] for i in ("ord-P1", "ord1", "ord2-ur1")}
+    code, out, _ = _show(capsys, spec, "ord-P1", "ord1", "ord2-ur1")
+    assert code == 0
+    assert out == "\n---\n\n".join(alone[i] for i in ("ord-P1", "ord1", "ord2-ur1"))
+
+
+@pytest.mark.proves("spe6-3-1", depth="wiring")
+def test_an_id_that_names_nothing_is_said_in_its_place_and_stops_nobody(tmp_path, capsys):
+    """`spe6-3-1-sr9`."""
+    code, out, err = _show(capsys, _corpus(tmp_path), "ord1", "ord9", "ord2")
+    assert code == 1
+    parts = out.split("\n---\n\n")
+    assert [p.splitlines()[0].split(" ·")[0] for p in parts] == ["ord1", "ord9", "ord2"]
+    assert "no step, requirement, unknown, decision, parameter or chapter named ord9" in parts[1]
+    assert "ord9" not in err
+
+
+@pytest.mark.proves("spe6-3-1", depth="wiring")
+def test_several_ids_read_the_spec_once(tmp_path, capsys, monkeypatch):
+    """`spe6-3-1-nfr2` — counted, so it holds on any machine; the time it saves is measured by
+    `test_show_speed.py`, which runs only with `--slow`."""
+    from goldspec import show as module
+
+    built = []
+    real = module._Corpus
+    monkeypatch.setattr(module, "_Corpus", lambda *a: built.append(1) or real(*a))
+    _show(capsys, _corpus(tmp_path), "ord1", "ord2", "ord3", "ord1-ur1", "ord-P1")
+    assert len(built) == 1
+
+
+@pytest.mark.proves("spe6-3-1", depth="wiring")
+def test_the_show_tool_takes_several_ids(monkeypatch, capsys, tmp_path):
+    """`spe6-3-1-sr9` — the same parts the command prints."""
+    spec = _corpus(tmp_path)
+    answers = _serve(monkeypatch, _call(1, "show", {"ids": ["ord1", "ord9", "ord2"],
+                                                    "spec": str(spec)}))
+    handed = "\n".join(i["text"] for i in answers[1]["result"]["content"])
+    monkeypatch.undo()
+    capsys.readouterr()
+    _, printed, _ = _show(capsys, spec, "ord1", "ord9", "ord2")
+    assert handed.rstrip() == printed.rstrip()
+    assert answers[1]["result"]["isError"] is False, "the parts that were found are a result"
