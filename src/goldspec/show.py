@@ -288,9 +288,17 @@ def _chapter_part(chapter: nodes.Chapter) -> str:
     return text
 
 
-def show(spec: Path, conv: Conventions, ident: str | None) -> str:
-    """The part named, or the chapters in reading order for none. Raises :class:`NothingNamed`."""
-    corpus = _Corpus(spec, conv)
+#: What sets one part from the next when several are asked for (`spe6-3-1-sr9`).
+RULE = "\n---\n\n"
+
+
+def nothing_named(ident: str) -> str:
+    return (f"no step, requirement, unknown, decision, parameter or chapter named {ident}; "
+            "goldspec show, with no ID, lists the chapters")
+
+
+def _part(corpus: _Corpus, ident: str | None) -> str:
+    spec, conv = corpus.spec, corpus.conv
     if not ident:
         rows = reading_order(spec, conv)[0]
         first = Path(rows[0][1]).stem if rows else ""
@@ -305,3 +313,25 @@ def show(spec: Path, conv: Conventions, ident: str | None) -> str:
     if (chapter := corpus.chapter(ident)):
         return _chapter_part(chapter)
     raise NothingNamed(ident)
+
+
+def show(spec: Path, conv: Conventions, ident: str | None) -> str:
+    """The part named, or the chapters in reading order for none. Raises :class:`NothingNamed`."""
+    return _part(_Corpus(spec, conv), ident)
+
+
+def show_all(spec: Path, conv: Conventions, idents: list[str]) -> tuple[str, list[str]]:
+    """Each id's part in the order asked, set apart by a rule, and the ids that named nothing.
+
+    The spec is read once however many ids are asked (`spe6-3-1-nfr2`). An id that names nothing is
+    said in its place and does not stop the others (`spe6-3-1-sr9`).
+    """
+    corpus = _Corpus(spec, conv)
+    parts, missing = [], []
+    for ident in idents:
+        try:
+            parts.append(_part(corpus, ident))
+        except NothingNamed:
+            missing.append(ident)
+            parts.append(f"{ident} · {nothing_named(ident)}\n")
+    return RULE.join(parts), missing

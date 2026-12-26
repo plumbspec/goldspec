@@ -20,16 +20,17 @@ from goldspec.specgate import check_spec_directory
 def _show(argv: list[str]) -> int:
     """`goldspec show [ID]` — one part of the spec by id, for a reader with little context
     (`spe6-3-1-sr1`)."""
-    from goldspec.show import LIMIT, NothingNamed, show
+    from goldspec.show import LIMIT, NothingNamed, nothing_named, show, show_all
 
     parser = argparse.ArgumentParser(
         prog="goldspec show", formatter_class=argparse.RawDescriptionHelpFormatter,
         description="Print one part of the spec, as plain text of at most "
                     f"{LIMIT} bytes, without reading a chapter file.",
-        epilog="ID is a step (spe6-3-1), a requirement or unknown (spe6-3-1-ur4), or a chapter's "
-               "file name. With no ID, the chapters in reading order. Each part ends with what to "
-               "ask next.")
-    parser.add_argument("id", nargs="?", metavar="ID", help="what to show")
+        epilog="ID is a step (spe6-3-1), a requirement or unknown (spe6-3-1-ur4), a decision or "
+               "parameter, or a chapter's file name. With no ID, the chapters in reading order. "
+               "Each part ends with what to ask next.")
+    parser.add_argument("ids", nargs="*", metavar="ID",
+                        help="what to show; several are answered in one call, in the order asked")
     parser.add_argument("--spec", metavar="DIR",
                         help=f"the spec directory (default: found by its {CONFIG_NAME}, here or in spec/)")
     args = parser.parse_args(argv)
@@ -46,11 +47,14 @@ def _show(argv: list[str]) -> int:
         conv = conventions_for(spec)
     except ConfigError as bad:
         parser.error(str(bad))
+    if len(args.ids) > 1:
+        text, missing = show_all(spec, conv, args.ids)
+        print(text, end="")
+        return 1 if missing else 0
     try:
-        print(show(spec, conv, args.id), end="")
+        print(show(spec, conv, args.ids[0] if args.ids else None), end="")
     except NothingNamed:
-        print(f"goldspec: no step, requirement, unknown or chapter named {args.id} in {spec} — "
-              "goldspec show, with no ID, lists the chapters", file=sys.stderr)
+        print(f"goldspec: {nothing_named(args.ids[0])}", file=sys.stderr)
         return 1
     return 0
 

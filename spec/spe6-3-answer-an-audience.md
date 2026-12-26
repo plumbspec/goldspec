@@ -1,6 +1,6 @@
 # spe6-3 · answer an audience
 
-**Last updated** 2026-12-26 v5
+**Last updated** 2026-12-26 v6
 
 What somebody does to answer one of the several audiences a plan has — an executive reading budget
 and schedule, whoever asks what is actually in place, whoever asks what a change would cost —
@@ -82,9 +82,14 @@ flowchart TD
   * spe6-3-1-sr8 - a part says which steps name its id, by the line, in their prose, requirements
     and rows, read by the rule the gates hold a named id to (spe5-ur09), so the answer and the gate
     cannot disagree about what names what
+  * spe6-3-1-sr9 - several ids are answered in one call, each part as it would be alone, in the
+    order asked and set apart by a rule; an id that names nothing is said in its place and does
+    not stop the others being answered
 
 #### Non-Functional Requirements
   * spe6-3-1-nfr1 - an authored view is a second source of truth and drifts by default
+  * spe6-3-1-nfr2 - several ids in one call read the spec once, because reading it is most of what
+    asking for one part costs, and a fresh process is the rest
 
 #### Unknowns
   * spe6-3-1-u1 - how a generated view is known to be faithful is undecided: the spec is the one thing
@@ -109,9 +114,9 @@ flowchart TD
     by which test
   * spe6-3-1-u8 - whether an Information row or a glossary term is answered by its id or its name is
     undecided; a step's own part already lists its rows
-  * spe6-3-1-u9 - whether several ids are answered in one call, and in what other form a part may
-    be asked for, is undecided: another form is longer to describe and to read, so the default stays
-    plain text, and what a service reading many parts a second needs is unmeasured
+  * spe6-3-1-u9 - in what other form a part may be asked for is undecided: another form is longer to
+    describe and to read, so the default stays plain text, and what a service reading many parts a
+    second needs is unmeasured
 
 
 ---
