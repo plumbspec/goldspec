@@ -156,6 +156,14 @@ def _chapter_prefix(md: Path, conv: Conventions) -> str:
     return named.group(0) if named else conv.namespace
 
 
+def named_id_pattern(conv: Conventions) -> "re.Pattern":
+    """What a chapter's prose names as an id of this spec (`spe5-ur09`), and what `goldspec show`
+    reads to say where an id is named (`spe6-3-1-sr8`): one rule, so the gate and the answer cannot
+    disagree about what names what."""
+    return re.compile(rf"(?<![\w/.#-])(?:{conv.namespace})(?:\d+(?:-[A-Za-z]*\d+)*|(?:-[A-Za-z]*\d+)+)"
+                      rf"(?![\w-])")
+
+
 def _named_anywhere(spec: Path, conv: Conventions) -> set:
     """Every id a spec declares that prose may name: its subjects, and the requirements and
     Information rows stated under its steps."""
@@ -290,8 +298,7 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
             known |= _named_anywhere(Path(other), conventions_for(Path(other)))
         except ConfigError:
             pass  # named as a fault where the siblings are read for elements, below
-    an_id = re.compile(rf"(?<![\w/.#-])(?:{conv.namespace})(?:\d+(?:-[A-Za-z]*\d+)*|(?:-[A-Za-z]*\d+)+)"
-                       rf"(?![\w-])")
+    an_id = named_id_pattern(conv)
     for md in _flow_files(spec, conv):
         for named in sorted(dict.fromkeys(m.group(0) for m in an_id.finditer(md.read_text()))):
             if named not in known:

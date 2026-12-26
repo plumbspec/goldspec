@@ -23,6 +23,11 @@ as the `show` tool.
 
     $ goldspec show ord2-ur1 --spec spec
 
+A decision or a parameter (`ord-P1`) is answered too: the paragraph that states it and the step it
+is stated under. Every part now says where else its id is named, by step and line, read by the rule
+the gate holds a named id to: `Named in: ord3 (62), ord4 (80, 91)`, or `Named in: nowhere else in
+the spec`. It reads the spec; a test that cites an id is plumb's to say, with `plumb board --cited`.
+
 **A clean spec ends with its next step, and plumb says what your tests cite.** When the gates
 find no faults and no test cites the spec yet, the run ends with one line, on stderr beside what the
 run read, and in the `gates` result an agent is handed:

@@ -29,6 +29,8 @@ CHAPTER = """# ord · take an order
 
 > **As a shopper I want my order taken, so that it is mine.**
 
+**Parameter `ord-P2` — a basket lapses after thirty days.**
+
 ```mermaid
 flowchart TD
     START([START]):::terminal
@@ -47,6 +49,8 @@ flowchart TD
 ### ord1 · take the order
 
 > **As a shopper I want my basket kept, so that I can leave and come back.**
+
+**Decision `ord-D1` — a basket is kept per account, not per device.**
 
 #### Information
 
@@ -73,6 +77,9 @@ flowchart TD
 ### ord2 · charge it
 
 > **As a shopper I want to be charged once, so that I am not charged twice.**
+
+**Parameter `ord-P1` — a charge is retried at most
+three times.**
 
 #### Information
 
@@ -104,7 +111,7 @@ flowchart TD
 | ord3-inf2 | Out | `receipt` | yes | derived |
 
 #### User Requirements
-  * ord3-ur1 - every charge has a receipt
+  * ord3-ur1 - every charge has a receipt, however often `ord-P1` retried it
 
 #### System Requirements
 
@@ -319,3 +326,49 @@ def test_this_repositorys_own_spec_hands_back_a_wrapped_requirement_whole(capsys
     assert code == 0
     assert ("an author or an agent with little context is handed one step, one requirement or one "
             "chapter's step titles by id, without reading a chapter file") in out
+
+
+@pytest.mark.proves("spe6-3-1", depth="wiring")
+@pytest.mark.parametrize("ident, kind, where", [
+    ("ord-P1", "parameter", "step ord2"),
+    ("ord-D1", "decision", "step ord1"),
+    ("ord-P2", "parameter", "the whole flow of ord-take-an-order.md")])
+def test_a_decision_or_a_parameter_is_handed_whole_with_where_it_is_stated(
+        tmp_path, capsys, ident, kind, where):
+    """`spe6-3-1-sr1`, `spe6-3-1-sr7` — the paragraph that states it, wrapped lines joined."""
+    spec = _corpus(tmp_path)
+    code, out, _ = _show(capsys, spec, ident)
+    assert code == 0
+    assert kind in out.splitlines()[0] and where in out.splitlines()[0], out
+    if ident == "ord-P1":
+        assert "a charge is retried at most three times." in out
+        first, last = (int(n) for n in out.splitlines()[1].split("lines ")[1].split(" ")[0].split("-"))
+        assert last - first == 1, out.splitlines()[1]
+
+
+@pytest.mark.proves("spe6-3-1", depth="wiring")
+def test_a_part_says_where_its_id_is_named(tmp_path, capsys):
+    """`spe6-3-1-sr8` — by step and line, in rows, requirements and prose; never the drawing, the
+    id's own declaration, or a longer id it is the start of."""
+    spec = _corpus(tmp_path)
+    lines = (spec / "ord-take-an-order.md").read_text().splitlines()
+
+    def named(ident):
+        _, out, _ = _show(capsys, spec, ident)
+        found = [l for l in out.splitlines() if l.startswith("Named in:")]
+        assert len(found) == 1, out
+        return found[0]
+
+    # ord2 is named by ord3's Information row; ord1-... ids and the drawing do not count
+    line = named("ord2")
+    assert "ord3" in line and "ord1" not in line
+    at = int(line.split("ord3 (")[1].split(")")[0])
+    assert "`ord2`" in lines[at - 1] or "| ord2 |" in lines[at - 1]
+    # a parameter is named by a requirement of another step
+    assert "ord3" in named("ord-P1")
+    # ord1 is named by ord2's row, and not by its own `ord1-ur1`
+    assert named("ord1").count("ord2") == 1 and "ord1 (" not in named("ord1")
+    # a step nothing names says so
+    assert named("ord3") == "Named in: nowhere else in the spec"
+    # and the line stays in the part's own size
+    assert named("ord-P2") == "Named in: nowhere else in the spec"

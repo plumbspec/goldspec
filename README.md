@@ -82,8 +82,8 @@ neither has one it says where it looked and exits `2`. A spec on the defaults, w
 spec and linking the main flow, so whoever opens the directory first knows where to start.
 
 **Too little context to read a chapter?** `goldspec show ID` prints one part of the spec as plain text: a
-step with its story, requirements and neighbours, a requirement or unknown whole, or a chapter's step
-titles. With no ID it lists the chapters. Each part names the file and lines it came from and ends
+step with its story, requirements and neighbours, a requirement, unknown, decision or parameter whole, or a chapter's step
+titles. Each says where else the spec names its id. With no ID it lists the chapters. Each part names the file and lines it came from and ends
 with what to ask next. An agent calls it as the `show` tool.
 
 **Writing through an agent?** `goldspec --mcp` serves the gates to any agent client over the

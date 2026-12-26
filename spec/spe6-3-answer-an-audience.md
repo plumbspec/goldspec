@@ -1,6 +1,6 @@
 # spe6-3 · answer an audience
 
-**Last updated** 2026-12-23 v3
+**Last updated** 2026-12-26 v5
 
 What somebody does to answer one of the several audiences a plan has — an executive reading budget
 and schedule, whoever asks what is actually in place, whoever asks what a change would cost —
@@ -70,13 +70,18 @@ flowchart TD
 
 #### System Requirements
   * spe6-3-1-sr1 - `goldspec show ID`, and the `show` agent tool, answer a step id, a requirement or
-    unknown id, or a chapter; with none, the chapters in reading order
-  * spe6-3-1-sr2 - a part is compact plain text, never JSON and never encoded
+    unknown id, a decision or parameter id, or a chapter; with none, the chapters in reading order
+  * spe6-3-1-sr2 - a part is compact plain text unless another form is asked for
   * spe6-3-1-sr3 - a part stays within a stated size, and whatever is left out for it is said, with
     the command that fetches it
   * spe6-3-1-sr4 - a part ends with what can be asked next
   * spe6-3-1-sr5 - a requirement is handed whole, its wrapped lines joined
   * spe6-3-1-sr6 - a part names its chapter file, the lines it was read from and the chapter's stamp
+  * spe6-3-1-sr7 - a decision or a parameter is handed whole, the paragraph that states it, with the
+    step it is stated under, or the chapter when it is stated for the whole flow
+  * spe6-3-1-sr8 - a part says which steps name its id, by the line, in their prose, requirements
+    and rows, read by the rule the gates hold a named id to (spe5-ur09), so the answer and the gate
+    cannot disagree about what names what
 
 #### Non-Functional Requirements
   * spe6-3-1-nfr1 - an authored view is a second source of truth and drifts by default
@@ -100,7 +105,13 @@ flowchart TD
   * spe6-3-1-u6 - how a reader who has no id finds the step is undecided: the list of every step's
     title, which grows with the corpus, or a search by word
   * spe6-3-1-u7 - whether a step is handed with the tests that cite it, so a reader implementing it
-    finds the code, is undecided
+    finds the code, is undecided: goldspec reads no test, and plumb says which ids are cited and not
+    by which test
+  * spe6-3-1-u8 - whether an Information row or a glossary term is answered by its id or its name is
+    undecided; a step's own part already lists its rows
+  * spe6-3-1-u9 - whether several ids are answered in one call, and in what other form a part may
+    be asked for, is undecided: another form is longer to describe and to read, so the default stays
+    plain text, and what a service reading many parts a second needs is unmeasured
 
 
 ---

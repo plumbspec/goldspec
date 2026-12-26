@@ -18,7 +18,7 @@ from pathlib import Path
 
 from goldspec import nodes
 from goldspec.conventions import Conventions
-from goldspec.specgate import _flow_files, chapter_title, reading_order, render_reading_order
+from goldspec.specgate import _flow_files, named_id_pattern, chapter_title, reading_order, render_reading_order
 
 #: What a part is held to, in bytes (`spe6-3-1-sr3`). Bytes because that is all this can count; what
 #: a model's context takes of it is unmeasured (`spe6-3-1-u2`).
@@ -33,6 +33,8 @@ KIND = {"ur": "user requirement", "sr": "system requirement", "nfr": "non-functi
         "u": "unknown"}
 
 _STAMP = re.compile(r"^\*\*Last updated\*\*\s*(.+?)\s*$", re.M)
+_KINDED = re.compile(r"^\*\*[^*]*`([A-Za-z]+\d*(?:-\d+)*-([PUD])\d+)`")
+KINDED = {"P": "parameter", "D": "decision", "U": "unknown"}
 _BULLET = re.compile(r"^\s*(?:[*+-]|\d+[.)])\s")
 
 
@@ -103,6 +105,13 @@ class _Corpus:
                         return chapter, node, req
         return None
 
+    def kinded(self, ident: str):
+        """A decision or a parameter, stated under a step or for a chapter's whole flow."""
+        for chapter in self.chapters:
+            if ident in chapter.kinded or any(ident in n.kinded for n in chapter.nodes):
+                return chapter
+        return None
+
     def chapter(self, ident: str):
         for chapter in self.chapters:
             if ident in (chapter.path.name, chapter.path.stem):
@@ -138,6 +147,35 @@ def _neighbours(chapter: nodes.Chapter, node: nodes.Node) -> tuple[list, list]:
     return walk(backwards), walk(chapter.edges)
 
 
+def _owner(chapter: nodes.Chapter, line: int) -> str:
+    """The step a line (counted from 1) sits in, or the chapter's own name above its steps."""
+    for node in chapter.nodes:
+        first, last = _step_lines(chapter, node.id)
+        if first <= line <= last:
+            return node.id
+    return chapter.path.stem
+
+
+def _named_in(corpus: _Corpus, ident: str, own: tuple = ()) -> str:
+    """Where else the corpus names ``ident`` (`spe6-3-1-sr8`): by step and line, never in a
+    drawing, which is where a step is declared, and never on the lines that declare it."""
+    an_id = named_id_pattern(corpus.conv)
+    found: dict = {}
+    for chapter in corpus.chapters:
+        fenced = False
+        for number, line in enumerate(chapter.text.splitlines(), 1):
+            if line.lstrip().startswith("```"):
+                fenced = not fenced
+                continue
+            if fenced or (chapter.path, number) in own:
+                continue
+            if any(m.group(0) == ident for m in an_id.finditer(line)):
+                found.setdefault(_owner(chapter, number), []).append(number)
+    if not found:
+        return "Named in: nowhere else in the spec"
+    return "Named in: " + ", ".join(f"{who} ({', '.join(map(str, at))})" for who, at in found.items())
+
+
 def _header(chapter: nodes.Chapter, first: int, last: int) -> str:
     return f"{chapter.path} lines {first}-{last} · last updated {_stamp(chapter)}"
 
@@ -146,6 +184,7 @@ def _step(corpus: _Corpus, chapter: nodes.Chapter, node: nodes.Node) -> str:
     first, last = _step_lines(chapter, node.id)
     before, after = _neighbours(chapter, node)
     wholes = {req.id: _requirement(chapter, node.id, req.id)[0] for req in node.requirements}
+    named = _named_in(corpus, node.id, ((chapter.path, first),))
 
     def render(level: int) -> str:
         """0 whole; 1 the neighbours' stories left out; 2 the neighbours; 3 requirements cut."""
@@ -191,6 +230,7 @@ def _step(corpus: _Corpus, chapter: nodes.Chapter, node: nodes.Node) -> str:
                 said = "; ".join(f"{what} (goldspec show {ex[0]} fetches one)" if ex else what
                                  for what, ex in left)
                 out += [f"Left out to stay within {LIMIT} bytes:{said}.", ""]
+        out += [named, ""]
         asks = [f"goldspec show {i}" for i in (*before, *after)]
         asks.append(f"goldspec show {chapter.path.name} (this chapter's steps)")
         out.append("Ask next: " + " · ".join(asks))
@@ -203,12 +243,36 @@ def _step(corpus: _Corpus, chapter: nodes.Chapter, node: nodes.Node) -> str:
     return text
 
 
-def _requirement_part(chapter: nodes.Chapter, node: nodes.Node, req: nodes.Requirement) -> str:
+def _requirement_part(corpus: _Corpus, chapter: nodes.Chapter, node: nodes.Node,
+                      req: nodes.Requirement) -> str:
     text, first, last = _requirement(chapter, node.id, req.id)
+    own = tuple((chapter.path, n) for n in range(first, last + 1))
     return "\n".join([
         f"{req.id} · {KIND[req.kind]} of step {node.id} · {node.title}",
         _header(chapter, first, last), "", f"{req.id} - {text}", "",
+        _named_in(corpus, req.id, own), "",
         f"Ask next: goldspec show {node.id} (the step it belongs to)"]) + "\n"
+
+
+def _kinded_part(corpus: _Corpus, chapter: nodes.Chapter, ident: str) -> str:
+    """The paragraph that states a decision or a parameter (`spe6-3-1-sr7`)."""
+    lines = chapter.text.splitlines()
+    start = next(i for i, line in enumerate(lines)
+                 if (m := _KINDED.match(line)) and m.group(1) == ident)
+    end = start
+    while end + 1 < len(lines) and lines[end + 1].strip():
+        end += 1
+    text = " ".join(line.strip() for line in lines[start:end + 1]).replace("**", "")
+    owner = _owner(chapter, start + 1)
+    where = (f"the whole flow of {chapter.path.name}" if owner == chapter.path.stem
+             else f"step {owner} · {next(n.title for n in chapter.nodes if n.id == owner)}")
+    own = tuple((chapter.path, n) for n in range(start + 1, end + 2))
+    kind = KINDED[_KINDED.match(lines[start]).group(2)]
+    return "\n".join([
+        f"{ident} · {kind} of {where}", _header(chapter, start + 1, end + 1), "", text, "",
+        _named_in(corpus, ident, own), "",
+        f"Ask next: goldspec show {owner if owner != chapter.path.stem else chapter.path.stem}"
+        f" ({'the step it is stated under' if owner != chapter.path.stem else 'this chapter'})"]) + "\n"
 
 
 def _chapter_part(chapter: nodes.Chapter) -> str:
@@ -235,7 +299,9 @@ def show(spec: Path, conv: Conventions, ident: str | None) -> str:
     if (step := corpus.step(ident)):
         return _step(corpus, *step)
     if (req := corpus.requirement(ident)):
-        return _requirement_part(req[0], req[1], req[2])
+        return _requirement_part(corpus, req[0], req[1], req[2])
+    if (chapter := corpus.kinded(ident)):
+        return _kinded_part(corpus, chapter, ident)
     if (chapter := corpus.chapter(ident)):
         return _chapter_part(chapter)
     raise NothingNamed(ident)
