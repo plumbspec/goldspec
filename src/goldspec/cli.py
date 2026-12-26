@@ -17,8 +17,52 @@ from goldspec.conventions import CONFIG_NAME, ConfigError, conventions_for, find
 from goldspec.specgate import check_spec_directory
 
 
+def _show(argv: list[str]) -> int:
+    """`goldspec show [ID]` — one part of the spec by id, for a reader with little context
+    (`spe6-3-1-sr1`)."""
+    from goldspec.show import LIMIT, NothingNamed, show
+
+    parser = argparse.ArgumentParser(
+        prog="goldspec show", formatter_class=argparse.RawDescriptionHelpFormatter,
+        description="Print one part of the spec, as plain text of at most "
+                    f"{LIMIT} bytes, without reading a chapter file.",
+        epilog="ID is a step (spe6-3-1), a requirement or unknown (spe6-3-1-ur4), or a chapter's "
+               "file name. With no ID, the chapters in reading order. Each part ends with what to "
+               "ask next.")
+    parser.add_argument("id", nargs="?", metavar="ID", help="what to show")
+    parser.add_argument("--spec", metavar="DIR",
+                        help=f"the spec directory (default: found by its {CONFIG_NAME}, here or in spec/)")
+    args = parser.parse_args(argv)
+    here = Path.cwd()
+    spec = Path(args.spec) if args.spec else (
+        locate_spec(here) or (Path("spec") if (here / "spec").is_dir() else None))
+    if spec is None:
+        print(f"goldspec: no {here / CONFIG_NAME} or {here / 'spec' / CONFIG_NAME} — name the "
+              "spec: goldspec show ID --spec DIR", file=sys.stderr)
+        return 2
+    if not spec.is_dir():
+        parser.error(f"no spec directory at {spec}")
+    try:
+        conv = conventions_for(spec)
+    except ConfigError as bad:
+        parser.error(str(bad))
+    try:
+        print(show(spec, conv, args.id), end="")
+    except NothingNamed:
+        print(f"goldspec: no step, requirement, unknown or chapter named {args.id} in {spec} — "
+              "goldspec show, with no ID, lists the chapters", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["show"]:
+        return _show(argv[1:])
     parser = argparse.ArgumentParser(prog="goldspec", description=__doc__.splitlines()[0],
+                                     epilog="goldspec show [ID] [--spec DIR] prints one part of "
+                                            "the spec by id: a step, a requirement or a chapter's "
+                                            "step titles.",
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--version", action="version", version=f"goldspec {__version__}")
     parser.add_argument("spec", nargs="?",

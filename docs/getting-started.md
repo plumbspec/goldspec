@@ -853,6 +853,13 @@ naming it, `goldspec --tree spec`. For the worked example, from `docs/example/`:
     chapter-1-ordering.md — Chapter 1 — a customer places an order and knows it was taken
       chapter-1.3-charging.md — Chapter 1.3 — the card is charged exactly once
 
+**`goldspec show ID` prints one part of the spec** for a reader with too little context to read a chapter:
+a step (`ord2`) with its story, what it takes and gives, its requirements and the title and story of
+its neighbours; a requirement or unknown (`ord2-ur1`) whole; a chapter's file name, for its step titles.
+With no ID it lists the chapters in reading order. A part is at most 4000 bytes, names the file and
+lines it was read from and the chapter's stamp, says what it left out and the command that fetches
+it, and ends with what to ask next.
+
 **`goldspec --readme` writes `README.md` into the spec directory**, for whoever opens it first. It
 says this is the current specification and any other describing the same system is superseded, links
 the main flow and the conventions file, and sends the reader to `goldspec --tree` for the rest. It
