@@ -1,6 +1,6 @@
 # spe · specify a process
 
-**Last updated** 2026-12-23 v13
+**Last updated** 2026-12-27 v14
 
 What somebody who owns a process does to write it down, so that what they decided can be argued
 with and what they left out can be found. This is the method's main flow: every other flow is one
@@ -146,6 +146,11 @@ flowchart TD
   * spe1-sr7 - the chapters are the spec directory's own files, beside its README and conventions,
     unless the conventions name a directory under it; a spec whose chapters sit in a directory
     nobody named is told where they are and the two ways to fix it, and is never read from there
+  * spe1-sr8 - a two-way arrow is an edge each way, wherever the flow is read, so what leads into a
+    step and what a step reaches are the same for `A <--> B` as for the two arrows it stands for
+  * spe1-sr9 - an arrow the reader does not read is named, with its line, and is never skipped: a
+    flow read with an arrow missing answers about a graph the chapter does not draw, and says nothing
+    about it
 
 #### Non-Functional Requirements
   * spe1-nfr1 - a flow too dense to read on one sheet has a step in it that is really a process

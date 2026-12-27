@@ -2,6 +2,34 @@
 
 What each release gives you, and what to change to take it.
 
+## Unreleased — a flow's arrows are all read, or named
+
+A flowchart drawn with a two-way arrow was read as if the arrow were not there, and so was one drawn
+with any line the reader has no reading for. Neither said so. Found by a team checking a key built
+from its own flowcharts against an independent parse of them: 39 of 40 agreed, and the one that did
+not was `CONVERSE <--> ASK`.
+
+**A two-way arrow is an arrow each way.** `A <--> B`, `A <==> B`, `A <-.-> B`, and the labelled
+forms `A <-->|text| B` and `A <-- text --> B`, are read as `A --> B` and `B --> A`, wherever the flow
+is read: the gate that finds a flow's start and end, `goldspec`'s own checks, and anything built on
+`goldspec.flowcheck`. Inside a chain, `A --> B <--> C` gives `A→B`, `B→C` and `C→B`; it was half
+read before, with one direction kept and the other lost, which is worse than losing both because the
+diagram then looked consistent. A flow that used one had a step with no way in, or an ending that was
+not one, and nothing pointed at the line.
+
+**An arrow the reader does not read is named, with its line.** Mermaid draws lines the gate has no
+reading for: `---`, `-.-` and `===` (no arrowhead), `~~~` (invisible), and `o--o`, `x--x`, `--o` and
+`--x` (circle and cross ends). Each was skipped. Each is now a fault saying which arrow and on which
+line, and to draw it with `-->`, `-.->`, `==>` or `<-->`. Text that only looks like an arrow is not
+one: a quoted label, an edge label, a comment, a `classDef`, `style` or `linkStyle` line, and the
+front matter fence.
+
+**What to change.** A flow drawn only with `-->`, `-.->` and `==>`, which is every flow in the method's
+own specifications and in `docs/`, changes nothing. A flow that used `---`, `~~~`, `o--o` or `x--x`
+now fails the gate on that line: redraw it with an arrow. A flow that used `<-->` gets a start and an
+end it did not get before, so a chapter that passed because its two-way arrow was skipped may now
+report one.
+
 ## 0.8.0 — goldspec show hands back one part of the spec
 
 An agent, or a person, can now ask for one step, one requirement or one decision and be given just

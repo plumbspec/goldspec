@@ -75,6 +75,28 @@ def _mermaid_blocks(path: Path):
     return blocks
 
 
+#: An arrow the reader has no reading for: a line with no head (`---`, `-.-`, `===`), an invisible
+#: one (`~~~`), and the circle and cross ends (`o--o`, `x--x`, `--o`, `--x`). Each is real Mermaid
+#: and each is skipped by `_edges`, so a flow drawn with one is read with that arrow missing.
+_UNREAD = re.compile(
+    r"(?<![\w\-.=~<>|\"])(?:~{3,}|[ox]-{2,}[ox]|-{2,}[ox]|-{3,}|={3,}|-\.+-)(?![\w\-.=~>])")
+#: What is not drawn by the line: a quoted label, an edge label, and the body of a shape.
+_NOT_AN_ARROW = re.compile(r'"[^"]*"|\|[^|]*\||\[\[.*?\]\]|\(\[.*?\]\)|\[.*?\]|\{.*?\}|\(.*?\)')
+#: Lines that carry dashes and draw nothing: a comment, a style, a heading, the front matter fence.
+_NOT_AN_EDGE = re.compile(
+    r"^\s*(?:%%|---\s*$|classDef\b|class\b|style\b|linkStyle\b|click\b|subgraph\b|end\b|"
+    r"flowchart\b|graph\b|direction\b|accTitle\b|accDescr\b)")
+
+
+def _unread_arrow(line: str) -> str:
+    """The arrow on this line that `_edges` does not read, or `""` (`spe1-sr9`)."""
+    if _NOT_AN_EDGE.match(line):
+        return ""
+    drawn = _NOT_AN_ARROW.sub('""', line)
+    found = _UNREAD.search(drawn)
+    return found.group(0) if found else ""
+
+
 def _bare_delimiter(line: str) -> str:
     """The character breaking an unquoted label, or `""`.
 
@@ -124,6 +146,12 @@ def _block_faults(path: Path, start: int, block: list[str]) -> list[str]:
             found.append(f"{where}: a bare `{bare}` inside an unquoted label — quote the label or "
                          f"the whole diagram fails to render: {line.strip()[:70]}")
 
+        unread = _unread_arrow(line)
+        if unread:
+            found.append(f"{where}: the arrow `{unread}` is one this check does not read, so the flow "
+                         f"is worked out as if the line were not there — draw it with `-->`, "
+                         f"`-.->`, `==>` or `<-->`: {line.strip()[:70]}")
+
         declared = _CLASSDEF.match(line)
         if declared:
             defined.add(declared.group(1))
@@ -149,10 +177,11 @@ _SHAPE = r"(?:\[\[.*?\]\]|\(\[.*?\]\)|\[.*?\]|\{.*?\}|>.*?\])?"
 #: carrying two edges and reading only the first is how `C` came to look like a node nothing points
 #: at. Every chapter the tutorial teaches is drawn that way, so the start-and-end check was
 #: answering about a graph the chapter does not have.
+#: A `<` before the arrow makes it two-way, which is `spe1-sr8`'s edge each way.
 _HOP = re.compile(
-    rf"[-.=]+[^>\n]*>\s*(?:\|[^|]*\|\s*)?([A-Za-z_][A-Za-z0-9_]*){_SHAPE}")
+    rf"(?P<both><)?[-.=]+[^>\n]*>\s*(?:\|[^|]*\|\s*)?(?P<node>[A-Za-z_][A-Za-z0-9_]*){_SHAPE}")
 #: The node a chain starts from, at the head of the line.
-_HEAD = re.compile(rf"^\s+([A-Za-z_][A-Za-z0-9_]*){_SHAPE}\s*(?=[-.=]+[^>\n]*>)", re.M)
+_HEAD = re.compile(rf"^\s+([A-Za-z_][A-Za-z0-9_]*){_SHAPE}\s*(?=<?[-.=]+[^>\n]*>)", re.M)
 
 
 def _edges(source: str) -> list:
@@ -164,8 +193,10 @@ def _edges(source: str) -> list:
             continue
         previous = head.group(1)
         for hop in _HOP.finditer(line, head.end()):
-            found.append((previous, hop.group(1)))
-            previous = hop.group(1)
+            found.append((previous, hop.group("node")))
+            if hop.group("both"):
+                found.append((hop.group("node"), previous))
+            previous = hop.group("node")
     return found
 
 

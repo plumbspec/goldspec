@@ -424,6 +424,12 @@ CASES: dict[str, dict[str, str]] = {
                           "    TAKE[ch1-1 take the order]:::process\n"
                           "    classDef process fill:#e9eef5,stroke:#2a78d6;"),
     },
+    "arrow_not_read": {
+        # An undirected line on a line of its own: skipped by the reader, so named by the gate.
+        "spec/chapter-1-example.md":
+            CLEAN.replace("    START --> TAKE --> CHARGE --> DONE",
+                          "    START --> TAKE --> CHARGE --> DONE\n    TAKE --- CHARGE"),
+    },
 
     # ---- the node format (`ch16`), which needs the flag as well as the chapter ----------------
     "node_clean": nodes_case(CLEAN),
@@ -602,6 +608,7 @@ EXPECTED: dict[str, str] = {
     "rendering": "no classDef defines it",
     "bare_delimiter": "inside an unquoted label",
     "classdef_without_colour": "sets no `color:`",
+    "arrow_not_read": "is one this check does not read",
     "node_sections_out_of_order": "not ['Nodes', 'Glossary']",
     "node_chapter_with_no_nodes": "a Nodes section that declares no nodes",
     "node_not_namespaced": "expected ch1-<n>, or the file name",

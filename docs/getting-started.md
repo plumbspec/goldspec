@@ -259,6 +259,11 @@ flowchart TD
   begins. Two ends are fine, and so is a cycle.
 - **Every class a node names is defined by a `classDef`** in the same mermaid block. Use one that is not
   and the node renders unstyled, so the gate names it rather than letting the mistake be invisible.
+- **Every arrow is one the gate reads.** Those are `-->`, `-.->` and `==>`, with a label or without,
+  and `<-->`, `<-.->` and `<==>` for both ways, which count as an arrow each way. Mermaid has other
+  lines (`---`, `-.-`, `===`, `~~~`, `o--o`, `x--x`, `--o`, `--x`); the gate does not read them, so it
+  names the line rather than working out your flow as though it were not there. Draw it with one of
+  the arrows above.
 
 **What is advice, and worth taking:**
 
