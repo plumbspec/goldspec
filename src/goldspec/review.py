@@ -19,7 +19,7 @@ _BUILD_STATUS = re.compile(
 
 #: A diagram that colours its nodes by whether they are built is reporting build status
 #: structurally rather than in a phrase, and no vocabulary list will catch it.
-_BUILD_CLASS = re.compile(r"^\s*classDef\s+(done|todo|built|unbuilt|gap|pending)\b", re.M | re.I)
+_BUILD_ROLES = frozenset({"done", "todo", "built", "unbuilt", "gap", "pending"})
 
 #: Phrases that name whose run produced a figure.
 _OWNER = re.compile(
@@ -41,19 +41,6 @@ _FIGURE = re.compile(
 
 
 
-
-
-def _ancestors(edges: dict, target: str) -> set:
-    """Every var that reaches `target` by any path."""
-    seen: set = set()
-    stack = [target]
-    while stack:
-        cur = stack.pop()
-        for src, dsts in edges.items():
-            if cur in dsts and src not in seen:
-                seen.add(src)
-                stack.append(src)
-    return seen
 
 
 def supplied(chapter, kinds: set = None) -> set:
@@ -93,16 +80,15 @@ def not_required(node) -> set:
 
 def chain(chapter) -> list[str]:
     """Every node's In is an earlier node's Out, or arrives from outside the flow."""
-    id2var, by_id = chapter.id2var, {n.id: n for n in chapter.nodes}
+    by_id = {n.id: n for n in chapter.nodes}
     outside = supplied(chapter)
     found = []
     for node in chapter.nodes:
-        var = id2var.get(node.id)
-        if var is None:
+        if not chapter.flow.has_step(node.id):
             continue
         available = set(outside)
-        for anc in _ancestors(chapter.edges, var):
-            upstream = by_id.get(chapter.var2id.get(anc, ""))
+        for earlier in chapter.flow.upstream_steps(node.id):
+            upstream = by_id.get(earlier)
             if upstream is not None:
                 available |= set(upstream.produces)
         spare = not_required(node)
@@ -116,18 +102,7 @@ def chain(chapter) -> list[str]:
     return found
 
 
-def _descendants(edges: dict, source: str) -> set:
-    """Every var reachable from `source`."""
-    seen, stack = set(), [source]
-    while stack:
-        for nxt in edges.get(stack.pop(), ()):
-            if nxt not in seen:
-                seen.add(nxt)
-                stack.append(nxt)
-    return seen
-
-
-def _read_elsewhere(siblings, skip) -> set:
+def _read_elsewhere(siblings, skip, dialect=None) -> set:
     """Every name the rest of the corpus consumes. One read per neighbouring chapter.
 
     ``skip`` is a chapter's name, or the names of every chapter that is not *the rest*.
@@ -139,29 +114,28 @@ def _read_elsewhere(siblings, skip) -> set:
     for other in siblings:
         if Path(other).name in skip:
             continue
-        ch = node_format.read(Path(other))
+        ch = node_format.read(Path(other), dialect)
         if ch:
             seen |= {n for node in ch.nodes for n in node.consumes}
     return seen
 
 
-def unconsumed(chapter, siblings=()) -> list[str]:
+def unconsumed(chapter, siblings=(), dialect=None) -> list[str]:
     """Information produced here that nothing takes — in this chapter or anywhere linked.
 
     Reported as candidates rather than faults. A chapter's own product legitimately leaves, and the
     corpus is searched for a reader before anything is called idle; what is left is information
     accumulating with nobody downstream, which is work being done for nobody.
     """
-    id2var, by_id = chapter.id2var, {n.id: n for n in chapter.nodes}
-    elsewhere = _read_elsewhere(siblings, chapter.name) if siblings else set()
+    by_id = {n.id: n for n in chapter.nodes}
+    elsewhere = _read_elsewhere(siblings, chapter.name, dialect) if siblings else set()
     found = []
     for node in chapter.nodes:
-        var = id2var.get(node.id)
-        if var is None:
+        if not chapter.flow.has_step(node.id):
             continue
         downstream = set(elsewhere)
-        for d in _descendants(chapter.edges, var):
-            reader = by_id.get(chapter.var2id.get(d, ""))
+        for later in chapter.flow.downstream_steps(node.id):
+            reader = by_id.get(later)
             if reader is not None:
                 downstream |= set(reader.consumes)
         idle = sorted(e for e in node.produces
@@ -187,19 +161,14 @@ def build_status(chapter) -> list[str]:
     found = [f"{name}: line {text[:m.start()].count(chr(10)) + 1} reports its own build status "
              f"({m.group(0)!r}) — the board derives that"
              for m in _BUILD_STATUS.finditer(text)]
-    found += [f"{name}: line {text[:m.start()].count(chr(10)) + 1} colours the diagram by build "
-              f"status (`classDef {m.group(1)}`) — the board derives that"
-              for m in _BUILD_CLASS.finditer(text)]
+    found += [f"{name}: line {role.line} colours the diagram by build status (a `{role.name}` "
+              f"class) — the board derives that"
+              for role in chapter.flow.roles if role.name.lower() in _BUILD_ROLES]
     return found
 
 
-#: A chapter naming the tests that prove it: a click-link from a node to a test file, a trace
-#: table keyed by test method, or a line pointing at the spec source.
-_PROOF_TRACE = re.compile(
-    r"^\s*click\s+\w+\s+[\"'][^\"']*[\"']"
-    r"|^\|.*\b(?:test method|displayname|test name)\b.*\|"
-    r"|^\s*\**Spec source:",
-    re.M | re.I)
+#: What a table of tests is headed by.
+_PROOF_COLUMN = re.compile(r"\b(?:test method|displayname|test name)\b", re.I)
 
 
 def carries_proof(chapter) -> list[str]:
@@ -212,10 +181,23 @@ def carries_proof(chapter) -> list[str]:
     Plumb and goldspec's own chapters describe citation and depth as *features* of the tool. That is
     a statement about what is built, not a claim that this chapter is proven, and does not trip here.
     """
-    text, name = chapter.text, chapter.name
-    return [f"{name}: line {text[:m.start()].count(chr(10)) + 1} names the test that proves it "
-            f"({m.group(0).strip()[:48]!r}) — the annotation carries the citation, the board derives "
-            f"the rest" for m in _PROOF_TRACE.finditer(text)]
+    document, name = chapter.document, chapter.name
+    at = {}
+    # A link from a node out to a test file.
+    for link in chapter.flow.links:
+        at.setdefault(link.line, document.lines(link.line, link.line))
+    # A table keyed by the test that proves each row: any row of it, or its header.
+    for table in document.tables():
+        for line, cells in [(table.line, table.header)] + list(zip(table.row_lines, table.rows)):
+            if _PROOF_COLUMN.search(" ".join(str(cell) for cell in cells)):
+                at.setdefault(line, document.lines(line, line))
+    # A line pointing at the spec source.
+    for paragraph in document.paragraphs():
+        if paragraph.text.plain.startswith("Spec source:"):
+            at.setdefault(paragraph.line, document.lines(paragraph.line, paragraph.line))
+    return [f"{name}: line {line} names the test that proves it ({said.strip()[:48]!r}) — the "
+            f"annotation carries the citation, the board derives the rest"
+            for line, said in sorted(at.items())]
 
 
 def attribution(chapter) -> list[str]:
@@ -255,7 +237,7 @@ def restates_a_step(chapter) -> list[str]:
             # Only a row that DESCRIBES something. A row naming an element — the ordinary case —
             # carries one or two words that any node title mentioning the same thing contains, so
             # matching those would fire on every correct chapter and teach a reader to stop looking.
-            if "`" in row.description:
+            if row.named:
                 continue
             verb, words = _content(row.description)
             if not verb:
@@ -277,9 +259,9 @@ def restates_a_step(chapter) -> list[str]:
     return found
 
 
-#: The stamp a chapter carries under its title (`spe6`).
-_STAMP = re.compile(r"^\*\*Last updated\*\*\s+\d{4}-\d{2}-\d{2}\s+v\d+"
-                    r"(?:\s+\u00b7\s+(?:derived|authored))?", re.M)
+#: What introduces the stamp a chapter carries under its title, and what follows it (`spe6`).
+STAMP_LABEL = "Last updated"
+_STAMP = re.compile(r"\d{4}-\d{2}-\d{2}\s+v\d+(?:\s+\u00b7\s+(?:derived|authored))?")
 
 
 def stamped(chapter) -> list[str]:
@@ -288,8 +270,8 @@ def stamped(chapter) -> list[str]:
     The version distinguishes two sessions on one day. Where the date came from — derived or
     authored — may follow it and is optional.
     """
-    text, name = chapter.text, chapter.name
-    if _STAMP.search(text):
+    name = chapter.name
+    if _STAMP.match(chapter.document.labelled(STAMP_LABEL) or ""):
         return []
     return [f"{name}: no stamp under the title — a reader holding a printout cannot tell whether it "
             f"is current (`spe6`)"]
@@ -305,23 +287,21 @@ def padded(chapter, prefix: str) -> list[str]:
     named in prose is a reference, and a chapter that discusses its own numbering would otherwise
     fail its own check.
     """
-    text, name = chapter.text, chapter.name
+    name = chapter.name
     import collections
     series = collections.defaultdict(list)
     #: every declared id, wherever declared: a heading, a bullet, a table row
     #: a series restarts under each parent — dev07-1's rows and dev07-2's rows are two series —
     #: so the key is (everything before the segment, the segment's sigil)
-    for pat in (rf"^### ({prefix}[\w-]*\d)\s", rf"^\s*\*\s+({prefix}[\w-]*\d)\b",
-                rf"^\|\s*({prefix}[\w-]*\d)\s*\|"):
-        for m in re.finditer(pat, text, re.M):
-            segs = m.group(1).split("-")
-            for i, seg in enumerate(segs):
-                scope = "-".join(segs[:i])
-                sm = re.fullmatch(r"([A-Za-z]+)(\d+)", seg)
-                if sm:
-                    series[(scope, sm.group(1))].append(sm.group(2))
-                elif seg.isdigit():
-                    series[(scope, "__node__")].append(seg)
+    for ident in chapter.document.declared_ids(prefix):
+        segs = ident.split("-")
+        for i, seg in enumerate(segs):
+            scope = "-".join(segs[:i])
+            sm = re.fullmatch(r"([A-Za-z]+)(\d+)", seg)
+            if sm:
+                series[(scope, sm.group(1))].append(sm.group(2))
+            elif seg.isdigit():
+                series[(scope, "__node__")].append(seg)
     found = []
     for kind, seen in sorted(series.items()):
         if len(set(seen)) == 1:
@@ -352,7 +332,6 @@ def provenance(chapter) -> list[str]:
     into this one hands it in, or with `authored`, `observed` or `generated` when it arrives from
     outside any step. An `Out` answers with how this node made it.
     """
-    id2var = chapter.id2var
     by_id = {n.id: n for n in chapter.nodes}
     name = chapter.name
     found = []
@@ -378,15 +357,14 @@ def provenance(chapter) -> list[str]:
             if not any(e in produced or e.split(".")[0] in produced for e in row.names):
                 found.append(f"{name}#{nid} takes {label} from {prov}, which does not produce it")
                 continue
-            var, pvar = id2var.get(nid), id2var.get(prov)
-            if (row.required.lower() == "yes" and var and pvar
-                    and pvar not in _ancestors(chapter.edges, var)):
+            if (row.required.lower() == "yes" and chapter.flow.has_step(nid)
+                    and chapter.flow.has_step(prov) and not chapter.flow.reaches(prov, nid)):
                 found.append(f"{name}#{nid} takes {label} from {prov}, which the flow does not "
                              f"reach it from — required here, so it cannot be a later run's")
     return found
 
 
-def cross_flow(path: Path, siblings: list) -> list[str]:
+def cross_flow(path: Path, siblings: list, dialect=None) -> list[str]:
     """Check a sub-flow node against the chapter it drills into.
 
     The child's nodes are the ones whose ids nest under the parent's — `dev03-1` under `dev03`.
@@ -399,14 +377,14 @@ def cross_flow(path: Path, siblings: list) -> list[str]:
     """
     from goldspec import nodes as node_format
 
-    parent = node_format.read(Path(path))
+    parent = node_format.read(Path(path), dialect)
     if parent is None:
         return []
     name, found = parent.name, []
     by_id = {n.id: n for n in parent.nodes}
     outside = supplied(parent)
 
-    for drawn in parent.subflows:
+    for drawn in parent.flow.subflow_ids():
         node = by_id.get(drawn)
         if node is None:
             continue
@@ -414,7 +392,7 @@ def cross_flow(path: Path, siblings: list) -> list[str]:
         for other in siblings:
             if Path(other) == Path(path):
                 continue
-            ch = node_format.read(Path(other))
+            ch = node_format.read(Path(other), dialect)
             if ch and expands(drawn, ch):
                 child, child_path = ch, other
                 break
@@ -447,7 +425,7 @@ def cross_flow(path: Path, siblings: list) -> list[str]:
                          f"it drills into consumes")
         # The sub-flow and everything it drills into, at whatever depth (`spe5-sr09`): an element
         # made and taken below the child never left it, so it is not owed at this step.
-        elsewhere = _read_elsewhere(siblings, _beneath(Path(child_path), siblings))
+        elsewhere = _read_elsewhere(siblings, _beneath(Path(child_path), siblings, dialect), dialect)
         # `spe5-sr07` — a taker of a PART reads a producer of the whole, and taking the whole is
         # not a demand for any particular part. This read the rule backwards: `story` consumed by
         # any chapter made every `story.*` a child produced look wanted, so a parent was told to
@@ -465,12 +443,12 @@ def cross_flow(path: Path, siblings: list) -> list[str]:
     return found
 
 
-def _beneath(top: Path, siblings) -> set:
+def _beneath(top: Path, siblings, dialect=None) -> set:
     """``top``'s name and the names of every chapter it drills into, at whatever depth."""
     from goldspec import nodes as node_format
 
-    chapters = {Path(p).name: node_format.read(Path(p)) for p in siblings}
-    chapters[top.name] = chapters.get(top.name) or node_format.read(top)
+    chapters = {Path(p).name: node_format.read(Path(p), dialect) for p in siblings}
+    chapters[top.name] = chapters.get(top.name) or node_format.read(top, dialect)
     found, todo = set(), [top.name]
     while todo:
         name = todo.pop()
@@ -478,7 +456,7 @@ def _beneath(top: Path, siblings) -> set:
             found.add(name)
             continue
         found.add(name)
-        for drawn in chapters[name].subflows:
+        for drawn in chapters[name].flow.subflow_ids():
             todo += [n for n, c in chapters.items() if c and n not in found and expands(drawn, c)]
     return found
 
@@ -492,7 +470,7 @@ def expands(drawn: str, chapter) -> bool:
     return any(re.fullmatch(rf"{re.escape(drawn)}-[a-z]?\d+", n.id) for n in chapter.nodes)
 
 
-def review(path: Path, siblings=(), prefix: str | None = None) -> list[str]:
+def review(path: Path, siblings=(), prefix: str | None = None, dialect=None) -> list[str]:
     """Every check above, against one chapter. Empty means nothing found.
 
     `chain` cannot see a sub-flow's entry point: a chapter whose nodes nest under a parent id takes
@@ -506,7 +484,7 @@ def review(path: Path, siblings=(), prefix: str | None = None) -> list[str]:
     """
     from goldspec import nodes as node_format
 
-    chapter = node_format.read(Path(path))
+    chapter = node_format.read(Path(path), dialect)
     if chapter is None:
         return []
     # The caller's, because only the caller knows the project's conventions. Derived here from the
@@ -521,10 +499,10 @@ def review(path: Path, siblings=(), prefix: str | None = None) -> list[str]:
             + attribution(chapter) + stamped(chapter) + padded(chapter, prefix)
             + chain(chapter) + provenance(chapter) + prohibitions(chapter)
             + restates_a_step(chapter)
-            + (cross_flow(path, siblings) if siblings else []))
+            + (cross_flow(path, siblings, dialect) if siblings else []))
 
 
-def observations(path, siblings=()) -> list[str]:
+def observations(path, siblings=(), dialect=None) -> list[str]:
     """What is worth a reader's eye and is not a fault. Reported always, never gated.
 
     `unconsumed` is the whole of this, and it belongs here rather than beside the checks because it
@@ -539,5 +517,5 @@ def observations(path, siblings=()) -> list[str]:
     """
     from goldspec import nodes as node_format
 
-    chapter = node_format.read(Path(path))
-    return unconsumed(chapter, siblings) if chapter is not None else []
+    chapter = node_format.read(Path(path), dialect)
+    return unconsumed(chapter, siblings, dialect) if chapter is not None else []

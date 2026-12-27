@@ -24,6 +24,16 @@ line, and to draw it with `-->`, `-.->`, `==>` or `<-->`. Text that only looks l
 one: a quoted label, an edge label, a comment, a `classDef`, `style` or `linkStyle` line, and the
 front matter fence.
 
+**Every check reads a flow the same way.** Two readers of one diagram had come to different answers:
+the start-and-end gate read shapes, classes, `-.->`, `==>` and two-way arrows, and the checks that
+follow a flow (what a step may take from the steps before it, what a step hands on, which sub-flow is
+drawn at which depth) split each line on `-->` and kept only bare names. On
+`START --> TAKE <--> PAY --> ASK` the first found seven edges and the second three, losing
+`START --> TAKE` as well. There is now one reader, so a flow drawn as `TAKE[ch1-1 take] -.-> PAY`, as
+`A ==> B`, with an edge label or with a quoted label gives the same answer to every check. A step
+those checks could not reach before, because the line that joined it was written one of those ways,
+is now reached, and a take the earlier steps do not supply is now named where it used to pass.
+
 **What to change.** A flow drawn only with `-->`, `-.->` and `==>`, which is every flow in the method's
 own specifications and in `docs/`, changes nothing. A flow that used `---`, `~~~`, `o--o` or `x--x`
 now fails the gate on that line: redraw it with an arrow. A flow that used `<-->` gets a start and an

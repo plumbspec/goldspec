@@ -328,7 +328,8 @@ def test_the_readme_documents_every_key_the_loader_reads(tmp_path):
     from dataclasses import fields as dataclass_fields
 
     readme = (Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8")
-    undocumented = [f.name for f in dataclass_fields(Conventions) if f.name not in readme]
+    undocumented = [f.name for f in dataclass_fields(Conventions)
+                    if f.metadata.get("settable", True) and f.name not in readme]
     assert not undocumented, (
         f"the loader reads keys the README never mentions: {undocumented}. An adopter who cannot "
         "find a construct does not stop — they invent a worse one and ship it")

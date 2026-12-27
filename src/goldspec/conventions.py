@@ -29,8 +29,10 @@ except ModuleNotFoundError:
     # Below 3.11 the same parser rides inside this package rather than being installed beside it
     # (`goldspec._vendor`). One reading of an adopter's file on every version goldspec runs on.
     from goldspec._vendor import tomli as tomllib
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from pathlib import Path
+
+from goldspec.dialect import Dialect
 
 #: The prefix every story id carries — ``ch`` here, ``REQ`` or ``op`` elsewhere.
 NAMESPACE = "ch"
@@ -111,6 +113,11 @@ class Conventions:
     #: is named every flow has to be reachable from it (`spe5-sr08`). Empty means the corpus has not
     #: said, and reachability is not checked.
     main_flow: str = ""
+    #: The format the spec is written in and the notation its flows are drawn in. Held, never read from
+    #: `goldspec.toml`: a corpus is Markdown drawn in Mermaid until there is a second of either, and
+    #: a caller with another hands it in (`check_spec_directory(..., dialect=)`).
+    dialect: Dialect = field(default_factory=Dialect.default, compare=False, repr=False,
+                             metadata={"settable": False})
 
 
 def find_config(spec: Path) -> Path | None:
@@ -172,7 +179,7 @@ def conventions_for(spec: Path, siblings: tuple = ()) -> Conventions:
     if not isinstance(table, dict):
         raise ConfigError(f"{found}: [{CONFIG_TABLE}] must be a table, not {type(table).__name__}")
 
-    known = {f.name: f for f in fields(Conventions)}
+    known = {f.name: f for f in fields(Conventions) if f.metadata.get("settable", True)}
     settings: dict = {}
     for key, value in table.items():
         if key not in known:

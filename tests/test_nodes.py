@@ -445,12 +445,16 @@ def test_a_chapter_named_by_its_sigil_can_declare_a_decision(tmp_path):
 
 def test_the_corpus_this_ships_with_still_declares_its_own_kinded_ids(tmp_path):
     """The numbered spelling is the common one, and widening the pattern must not lose it."""
-    from goldspec.nodes import _KINDED
+    from goldspec.markdown import Markdown
 
-    assert [m[0] for m in _KINDED.findall("**Decision `ch1-D1` — the window closes.**")] == ["ch1-D1"]
-    assert [m[0] for m in _KINDED.findall("**Parameter `dev07-6-P1` — a window.**")] == ["dev07-6-P1"]
+    def declares(written: str):
+        (paragraph,) = Markdown().read(written).paragraphs()
+        return paragraph.declared_id()
+
+    assert declares("**Decision `ch1-D1` — the window closes.**") == "ch1-D1"
+    assert declares("**Parameter `dev07-6-P1` — a window.**") == "dev07-6-P1"
     # A sentence citing somebody else's subject is still not a declaration.
-    assert _KINDED.findall("The argument turns on **the** other chapter's `ch3-U1`, which is open.") == []
+    assert declares("The argument turns on **the** other chapter's `ch3-U1`, which is open.") is None
 
 
 # ---- the dotted-name rule runs one way per question (`spe5-sr07`) --------------------------------

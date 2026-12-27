@@ -762,6 +762,10 @@ def authored_fault_classes(module: Path) -> int:
         # A message, not a record: a node appending `Element(...)` to a list it happens to call
         # `found` is a parse step, and counting it would demand a fixture for something that
         # reports nothing.
+        if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "Fault" and node.args:
+            # A notation reports a fault as a value carrying the line and the message; the message
+            # is the class.
+            return is_message(node.args[-1])
         return isinstance(node, ast.JoinedStr) or (
             isinstance(node, ast.Constant) and isinstance(node.value, str))
 

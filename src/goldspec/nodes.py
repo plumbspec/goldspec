@@ -32,6 +32,10 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from goldspec.diagram import Diagram
+from goldspec.dialect import Dialect
+from goldspec.document import Document, Section
+
 
 #: The sections a node-format chapter carries, in the order they must appear. Two, and no more:
 #: `## Nodes` replaces the older `## Story → test trace`, `## Input → process → output` and
@@ -56,77 +60,9 @@ KINDS = {"User Requirements": "ur", "System Requirements": "sr",
 #: of the chapter, which is what makes ignoring it honest rather than lenient.
 WORKING_NOTES = "Working notes"
 
-#: A row of the five-column information table:
-#: `| dev1-inf2 | In | \`order\` | yes | dev0 |`. The shape that replaced `| **In** | ... |`,
-#: and the reason a row carries its own id is that a constraint on one piece of information is a
-#: thing a room has to be able to point at.
-_INFO_ROW = re.compile(
-    r"^\|\s*(([\w.-]+?)-inf\d+)\s*\|\s*(In|Out|Process)\s*\|\s*([^|]*?)\s*\|"
-    r"\s*([^|]*?)\s*\|\s*([^|]*?)\s*\|",
-    re.M | re.I)
-
-#: Any row of a five-column table, so a row `_INFO_ROW` could not read is still *seen*.
-#:
-#: A row with no id, or with an `IO` outside the set, matched nothing and was dropped before every
-#: downstream check — so an unidentified required input from a step that does not exist passed a
-#: clean run, and `Input`/`Output` (the older shape's own spelling) vanished rather than being
-#: refused. The same silent-drop as a misformed requirement bullet, one table over.
-_TABLE_ROW = re.compile(r"^\|(?:[^|\n]*\|){4,}\s*$", re.M)
-
-#: The header of an Information table, and the `|---|` rule under it. Neither is a row.
-_NOT_A_ROW = re.compile(r"^\|\s*(information\s*\||\s*:?-+:?\s*\|)", re.I)
-
-#: A node opens a `###` block and carries its id first: `### ch1-2 · check availability`.
-#: The id may be backticked or not; the separator may be `·`, `—` or `-`.
-_NODE = re.compile(r"^###\s+`?([A-Za-z]+\d[\w.\-]*\d|[A-Za-z]+\d)`?\s*[·—-]?\s*(.*)$", re.M)
-
-#: An id that is a decision or a parameter rather than a story, **where the node declares it**:
-#: `**Decision \`ch1-D1\` — the window closes at 02:00, so nothing may assume same-day.**`
-#:
-#: The run-in is what makes it a declaration. Matched anywhere in the block, this read every
-#: *mention* as one, so a closing paragraph citing another chapter's unknown — `ch3-U1`, `spe1-1-4-u1`,
-#: the ordinary way one node points at a decision another chapter owns — was reported as an id not
-#: namespaced to its chapter. The prose was right and the gate was wrong, and it fired the first
-#: time a converted chapter cited across chapters at all.
-#:
-#: `[^*]*` is what pins it: the id has to sit inside the *first* bold run of the line, before any
-#: other emphasis, which is the shape both a parameter and a decision are written in and the shape a
-#: sentence about somebody else's unknown never has.
-#: The chapter number is OPTIONAL. `[A-Za-z]+\d+` assumed every chapter is numbered — true of
-#: `chapter-1-ordering.md` giving `ch1`, and false of a corpus that names its flows by sigil, where
-#: the prefix is `hol` or `snd` and the nodes are `hol1`, `snd1`. A decision written `snd-D1`, which
-#: is the only spelling consistent with those nodes, matched nothing: it was declared nowhere, held
-#: to no namespace, and the run reported no fault — the gate could not see it to refuse it.
-_KINDED = re.compile(r"^\*\*[^*]*`([A-Za-z]+\d*(?:-\d+)*-([PUD])\d+)`", re.M)
-
-#: The node's story — the blockquote under its heading, one or more lines of `> `.
-_STORY = re.compile(r"^> (.+(?:\n> .+)*)", re.M)
-
-#: A `####` heading inside a node block.
-_NODE_SECTION = re.compile(r"^#### (.+?)\s*$", re.M)
-
-#: One requirement or unknown: `  * spe1-ur3 - the flow is drawn before any step is described`.
-#: `-`, `\u2013` and `\u2014` all read the same, as they do in a `###` heading — the page says so
-#: there and a reader carries the habit across. A colon or nothing still parses as nothing, and
-#: `_REQUIREMENT_SHAPED` names it.
-_REQUIREMENT = re.compile(
-    r"^\s*\*\s+((([\w.-]+?)-(ur|sr|nfr|u))\d+)\s*[-\u2013\u2014]\s*(.+)$", re.M)
-
-#: A bullet that OPENS with a requirement-shaped id, however it goes on.
-#:
-#: `_REQUIREMENT` wants ` - ` between the id and the text. Written with a colon or an em dash the
-#: bullet matches nothing, and a requirement nothing parsed is a requirement no check holds: the
-#: ownership check and the duplicate check simply go quiet, on a line that looks exactly right.
-#: Nothing counts requirements either, so there was no number a reader could have compared — which
-#: is the one remedy this method offers for a check that read nothing.
-#: Any list marker — `*`, `-`, `+` or a number — because a document being converted writes its
-#: requirements as `- R1 …` or `1. R1 …` far more often than as `*`, and a bullet the reader skips is
-#: a requirement nothing holds (`spe5-sr04`).
-_REQUIREMENT_SHAPED = re.compile(r"^\s*(?:[*+-]|\d+[.)])\s+([\w.-]+?-(?:ur|sr|nfr|u)\d+)",
-                                 re.M | re.I)
-
-_H2 = re.compile(r"^## ", re.M)
-_H3 = re.compile(r"^### ", re.M)
+#: A node opens a `###` block and carries its id first: `ch1-2 · check availability`. The id may have
+#: been set apart in the heading or not; the separator may be `·`, `—` or `-`.
+_NODE_HEADING = re.compile(r"^([A-Za-z]+\d[\w.\-]*\d|[A-Za-z]+\d)\s*[\u00b7\u2014-]?\s*(.*)$")
 
 
 def names_in(description: str) -> tuple:
@@ -152,6 +88,9 @@ class Requirement:
     #: ``ur`` · ``sr`` · ``nfr`` · ``u``
     kind: str
     text: str
+    #: The lines it is written on, so a part of the spec can say where it came from.
+    line: int = 0
+    last: int = 0
 
 
 @dataclass(frozen=True)
@@ -175,6 +114,10 @@ class Row:
     names: tuple
     required: str
     provenance: str
+    #: Whether the row sets the elements it names apart from its words, as against describing something
+    #: in prose. A row naming an element is the ordinary case; one that only describes is where a step
+    #: may have been restated as a row.
+    named: bool = False
 
     @property
     def is_in(self) -> bool:
@@ -207,6 +150,8 @@ class Node:
     #: trace row's claim became, and the reason a backlog is still readable off a converted chapter:
     #: the title says what the step is called and only this says what somebody wants.
     story: str = ""
+    #: The first and last line of the step's own block.
+    span: tuple = (0, 0)
 
     @property
     def consumes(self) -> tuple:
@@ -244,11 +189,9 @@ class Chapter:
     nodes: tuple = ()
     #: The chapter's own source, so a prose check needs no second read.
     text: str = ""
-    #: The flow: ``var -> {var}`` edges, and the ``var -> node id`` the diagram declares.
-    edges: dict = field(default_factory=dict)
-    var2id: dict = field(default_factory=dict)
-    #: Ids the diagram draws as a drill-down, so nothing has to re-read the shapes.
-    subflows: tuple = ()
+    #: The flow, read once by whichever notation the chapter is drawn in. What leads where, which ids
+    #: are drawn and which are drilled into are asked of this and never rebuilt from edges.
+    flow: Diagram = Diagram((), (), (), ())
     #: Decisions and parameters stated for the whole flow, above `## Nodes`. A constraint that
     #: genuinely is not one step's — a regulatory clock binding the whole process — has nowhere
     #: else to go, and hanging it on whichever node happens to start is bending the model to fit
@@ -256,124 +199,82 @@ class Chapter:
     #: blocks, so one written where the format says to write it was declared nowhere, cited
     #: nowhere, and namespaced to nothing — `zz9-D9` between the diagram and `## Nodes` passed.
     kinded: tuple = ()
+    #: What the chapter was read from, so a check that needs a heading or a line asks it.
+    document: Document = Document((), "")
 
     @property
     def name(self) -> str:
         return self.path.name
 
-    @property
-    def id2var(self) -> dict:
-        return {v: k for k, v in self.var2id.items()}
+    def node(self, ident: str) -> "Node | None":
+        return next((n for n in self.nodes if n.id == ident), None)
 
-
-
-#: The fenced block a chapter draws its flow in. `read_flow` reads its edges and `specgate` checks
-#: its terminals, so the pattern has one home rather than one per reader.
-#:
-#: `flowcheck._mermaid_blocks` is the same fence seen differently — by path, carrying the line
-#: numbers a fault message needs — and stays separate for that.
-_MERMAID = re.compile(r"```mermaid(.*?)```", re.S)
+    def owner_of(self, line: int) -> str:
+        """The step a line (counted from 1) sits in, or `""` above the steps."""
+        return next((n.id for n in self.nodes if n.span[0] <= line <= n.span[1]), "")
 
 
 def mermaid_blocks(text: str) -> list[str]:
-    """Every mermaid block in a chapter, in the order it draws them."""
-    return _MERMAID.findall(text)
-
-
-def _mermaid(text: str) -> str:
-    return "\n".join(mermaid_blocks(text))
+    """Every block a chapter draws its flow in, in the order it draws them, as the lines between the
+    fence's marks. Read through the dialect; kept for callers that hold only text."""
+    dialect = Dialect.default()
+    return ["\n".join(("", block.source, "")) for block in dialect.read(text).fences(dialect.notation.fence)]
 
 
 def read_flow(text: str) -> tuple[dict, dict, tuple]:
-    """``(edges, var -> node id, ids drawn as sub-flows)`` from the chapter's mermaid block."""
-    mer = _mermaid(text)
-    # The id may be bold or bare. Requiring `<b>` read every diagram that did not use it as naming
-    # no nodes at all — and a check whose input is silently empty passes without comparing anything,
-    # which is the failure this whole module is arranged to prevent.
-    # INDENTED BY ANY AMOUNT. This read `^\s{4}` — exactly four whitespace characters — so a
-    # diagram indented by two, six or eight spaces, all of which mermaid renders identically,
-    # produced an EMPTY map. `chain`, `provenance`'s reachability half and `unconsumed` all key
-    # off it, so they went silent together, while the drawn-and-expanded check reported every node
-    # in the chapter as "not in the flow" — four faults naming the wrong cause, and three real
-    # gates off. Nothing documented the four, because nothing knew it was load-bearing.
-    var2id = {}
-    for m in re.finditer(r"^[ \t]+(\w+)\s*[\[\({>]+\s*(?:<b>)?\s*([A-Za-z]+\d[\w.-]*)", mer, re.M):
-        var2id.setdefault(m.group(1), m.group(2))
-    edges: dict[str, set] = {}
-    for line in mer.splitlines():
-        line = re.sub(r"\|[^|]*\|", " ", line)          # edge labels are not node names
-        if "-->" not in line:
-            continue
-        hops = [h.strip() for h in line.strip().split("-->")]
-        for a, b in zip(hops, hops[1:]):
-            if re.fullmatch(r"\w+", a) and re.fullmatch(r"\w+", b):
-                edges.setdefault(a, set()).add(b)
-    subflows = tuple(sorted(
-        {m.group(1) for m in
-         re.finditer(r"^[ \t]+\w+\[\[\s*(?:<b>)?\s*([A-Za-z]+\d[\w.-]*)", mer, re.M)}))
-    return edges, var2id, subflows
+    """``(edges, var -> node id, ids drawn as sub-flows)`` — the flow as it was handed out before a
+    chapter carried a `Diagram`. Derived from one, so the two cannot disagree."""
+    dialect = Dialect.default()
+    flow = dialect.flow(dialect.read(text))
+    return flow.leads_to(), flow.steps(), flow.subflow_ids()
 
 
-def _section(text: str, title: str) -> str | None:
-    """The body of one `##` section, or ``None``."""
-    opened = re.search(rf"^## {re.escape(title)}\s*$", text, re.M)
-    if not opened:
-        return None
-    rest = text[opened.end():]
-    nxt = _H2.search(rest)
-    return rest[:nxt.start()] if nxt else rest
+def _node(document: Document, block: Section, node_id: str, title: str) -> Node:
+    """One step, read from the section that holds it."""
+    information = [table.information() for table in block.tables()]
+    rows = tuple(
+        Row(row.owner, row.row_id, row.io, row.description.as_written(), row.names, row.required,
+            row.provenance, named=bool(row.description.code))
+        for info in information for row in info.rows)
+    told = block.quote()
+    requirements = tuple(Requirement(req.owner, req.id, req.kind, req.text, req.line, req.end)
+                         for req in block.requirements())
+    read_ids = {req.id for req in requirements}
+    return Node(node_id, title, rows,
+                requirements=requirements,
+                sections=tuple(str(heading.text) for heading in block.headings(4)),
+                kinded=tuple(sorted({p.declared_id() for p in block.paragraphs() if p.declared_id()})),
+                malformed=tuple(sorted(set(block.unread_requirements()) - read_ids)),
+                unreadable=tuple(document.lines(unread.line, unread.line).strip()
+                                 for info in information for unread in info.unreadable),
+                story=str(told.text).strip() if told else "", span=block.span())
 
 
-
-
-def read(path: Path) -> Chapter | None:
+def read(path: Path, dialect: Dialect | None = None) -> Chapter | None:
     """Parse a chapter written in the node format, or ``None`` if it is not in it.
 
     Detection is the presence of a `## Nodes` section and nothing cleverer. A chapter half-converted
     is not a state to guess at: it either states its nodes or it does not.
+
+    Read through ``dialect``, so a chapter in any format and drawn in any notation arrives as the same
+    chapter. Left out, it is Markdown with Mermaid.
     """
+    dialect = dialect or Dialect.default()
     text = Path(path).read_text(encoding="utf-8")
-    nodes_body = _section(text, "Nodes")
-    if nodes_body is None:
+    document = dialect.read(text)
+    section = document.section("Nodes", 2)
+    if section is None:
         return None
-
     nodes = []
-    starts = [(m.start(), m.group(1), m.group(2).strip()) for m in _NODE.finditer(nodes_body)]
-    for i, (at, node_id, title) in enumerate(starts):
-        end = starts[i + 1][0] if i + 1 < len(starts) else len(nodes_body)
-        block = nodes_body[at:end]
-        # The table, read once. Everything downstream reads these rows rather than the markdown.
-        rows = tuple(
-            Row(owner, row_id, "In" if io.lower() == "in" else "Out", desc.strip(),
-                names_in(desc), required.strip(), provenance.strip())
-            for row_id, owner, io, desc, required, provenance in _INFO_ROW.findall(block))
-        # Rows the five-column parser could not read, so nothing is dropped in silence.
-        read_rows = {row.row_id for row in rows}
-        unreadable = tuple(
-            line.strip() for line in _TABLE_ROW.findall(block)
-            if not _NOT_A_ROW.match(line)
-            and not any(rid in line for rid in read_rows))
-        told = _STORY.search(block)
-        story = " ".join(line.lstrip("> ") for line in told.group(0).splitlines()) if told else ""
-        requirements = tuple(
-            Requirement(owner, rid, kind, body.strip())
-            for rid, _stem, owner, kind, body in _REQUIREMENT.findall(block))
-        read_ids = {req.id for req in requirements}
-        malformed = tuple(sorted(
-            {rid for rid in _REQUIREMENT_SHAPED.findall(block)} - read_ids))
-        sections = tuple(_NODE_SECTION.findall(block))
-        nodes.append(Node(node_id, title, rows,
-                          requirements=requirements, sections=sections,
-                          kinded=tuple(sorted({m[0] for m in _KINDED.findall(block)})),
-                          malformed=malformed, unreadable=unreadable,
-                          story=story.replace("**", "").strip()))
-
-    edges, var2id, subflows = read_flow(text)
-    # Everything above `## Nodes` — the title, the stamp, the story, the diagram, and any
-    # constraint stated for the flow as a whole.
-    preamble = text[:text.index(nodes_body)] if nodes_body else text
-    flow_level = tuple(sorted({m[0] for m in _KINDED.findall(preamble)}))
-    return Chapter(Path(path), tuple(nodes), text, edges, var2id, subflows, flow_level)
+    for block in section.within(3):
+        found = _NODE_HEADING.match(str(block.heading.text))
+        if found:
+            nodes.append(_node(document, block, found.group(1), found.group(2).strip()))
+    # Everything above `## Nodes` — the title, the stamp, the story, the diagram, and any constraint
+    # stated for the flow as a whole.
+    flow_level = tuple(sorted({p.declared_id() for p in document.before(section).paragraphs()
+                               if p.declared_id()}))
+    return Chapter(Path(path), tuple(nodes), text, dialect.flow(document), flow_level, document)
 
 
 def faults(chapter: Chapter, prefix: str, in_flow: set) -> list:
@@ -394,7 +295,7 @@ def faults(chapter: Chapter, prefix: str, in_flow: set) -> list:
     # quoting a `##` heading inside a code block was told its section set was wrong. The two
     # defects are the same one: a check that goes back to the source forms its own opinion of what
     # a line is.
-    headings = re.findall(r"^## (.+?)\s*$", re.sub(r"```.*?```", "", chapter.text, flags=re.S), re.M)
+    headings = [str(heading.text) for heading in chapter.document.headings(2)]
     # A section that says of itself it is not part of the chapter is not held to the set — and it
     # has to be TRAILING. The exemption was granted wherever the heading sat, so the two passages
     # saying it "goes last" were enforced by nothing, and a chapter could open with its working

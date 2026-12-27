@@ -11,7 +11,15 @@ from pathlib import Path
 
 import pytest
 
-from goldspec.flowcheck import _edges, faults, terminals
+from goldspec.document import Fence
+from goldspec.flowcheck import faults, terminals
+from goldspec.mermaid import Mermaid
+
+def _edges(source: str) -> list:
+    """Every ``(from, to)`` the notation reads out of a block drawn in it."""
+    diagram = Mermaid().read(Fence("mermaid", source, 1))
+    return [(edge.source, edge.target) for edge in diagram.edges]
+
 
 NODES = "    A[a]\n    B[b]\n    C[c]\n"
 

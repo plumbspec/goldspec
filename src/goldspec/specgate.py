@@ -38,6 +38,7 @@ from pathlib import Path
 # bare constants: `"ch"` was typed in two files. That is the second home this method exists to
 # remove, at the smallest possible scale and inside its own tool.
 from goldspec.conventions import Conventions
+from goldspec.dialect import Dialect
 
 #: What a clean spec nothing cites ends with (`spe5-ur11`): one command, teaching no method.
 NEXT_AFTER_CLEAN = ("write tests that cite this spec's ids, then prove them with: plumb board")
@@ -84,7 +85,7 @@ def declared_in_spec(spec: Path, conv: Conventions) -> list[str]:
 
     found = []
     for md in _flow_files(spec, conv):
-        chapter = node_format.read(md)
+        chapter = node_format.read(md, conv.dialect)
         if chapter is not None:
             found += [node.id for node in chapter.nodes]
             # The KINDED subjects too — `chN-D1`, `chN-P1` and the rest that `nodes.py` already
@@ -170,13 +171,14 @@ def _named_anywhere(spec: Path, conv: Conventions) -> set:
     from goldspec import nodes as node_format
     named = set(declared_in_spec(spec, conv))
     for md in _flow_files(spec, conv):
-        chapter = node_format.read(md)
+        chapter = node_format.read(md, conv.dialect)
         for node in (chapter.nodes if chapter else ()):
             named |= {r.id for r in node.requirements} | {row.row_id for row in node.rows}
     return named
 
 
-def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None = None) -> Report:
+def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None = None,
+                         dialect=None) -> Report:
     """Everything that needs the prose half: declaration, placement, citation, unknowns, flows.
 
     ``cited_from`` is the project whose tests' citations are held against this spec — the
@@ -185,9 +187,14 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
     checkable on its own, and a project keeping its spec somewhere else entirely still gets the
     rest.
     """
+    import dataclasses
     from goldspec import nodes as node_format
-    from goldspec.flowcheck import faults, terminals
+    from goldspec.flowcheck import render
 
+    # Handed in, not looked up: a corpus in another format or drawn in another notation is read by
+    # the same gates, and the one that is asked is the one passed.
+    if dialect is not None:
+        conv = dataclasses.replace(conv, dialect=dialect)
     report = Report()
     # WHAT THIS RUN JUDGED BY, first, before any verdict about the spec.
     #
@@ -270,7 +277,7 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
         from goldspec import nodes as node_format
         owned = {}
         for md in _flow_files(spec, conv):
-            chapter = node_format.read(md)
+            chapter = node_format.read(md, conv.dialect)
             for node in (chapter.nodes if chapter else ()):
                 owned.update({r.id: (node.id, "a requirement") for r in node.requirements
                               if r.kind != "u"})
@@ -315,9 +322,10 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
     # Open unknowns are excluded from both. They hang off a flow deliberately and are terminal by
     # construction, so counting one as an ending would let a flow satisfy this by carrying an
     # unanswered question — the opposite of what the check is for.
+    notation = conv.dialect.notation
     for md in _flow_files(spec, conv):
-        for block in node_format.mermaid_blocks(md.read_text()):
-            starts, ends = terminals(block)
+        for block in conv.dialect.read(md.read_text()).fences(notation.fence):
+            starts, ends = notation.read(block).terminals()
             if not starts:
                 report.problems.append(
                     f"{md.name}: the flow has no start — every node is pointed at by another, so "
@@ -327,7 +335,8 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
                     f"{md.name}: the flow has no end — every node points at another, so nothing "
                     "says what it arrives at (spe6-1-4)")
 
-    rendering = faults(_flow_files(spec, conv))
+    rendering = [render(md.name, fault) for md in sorted(_flow_files(spec, conv))
+                 for fault in conv.dialect.render_faults(conv.dialect.read(md.read_text()))]
     report.problems += rendering
     report.checked.append(f"{len(_flow_files(spec, conv))} process flow(s) render")
     _nodes(spec, conv, report)
@@ -353,7 +362,7 @@ def _dangling(spec: Path, conv: Conventions, report: Report) -> None:
     flows = {p.name for p in _flow_files(spec, conv)}
     for path in _flow_files(spec, conv):
         text = path.read_text(encoding="utf-8")
-        for name in sorted(set(re.findall(r"\]\(([^)#\s/]+\.md)(?:#[^)]*)?\)", text))):
+        for name in sorted(_flow_links(conv.dialect.read(text))):
             if fnmatch(name, conv.flow_glob) and name not in flows:
                 report.problems.append(
                     f"{path.name} links {name}, which is not a flow in {flows_shown(spec, conv)} "
@@ -367,14 +376,14 @@ def _enters(spec: Path, conv: Conventions, drawn_only: bool = False) -> dict[str
     from goldspec.review import expands
 
     flows = {p.name: p for p in _flow_files(spec, conv)}
-    chapters = {name: node_format.read(path) for name, path in flows.items()}
+    chapters = {name: node_format.read(path, conv.dialect) for name, path in flows.items()}
     enters = {}
     for name, path in flows.items():
         text = path.read_text(encoding="utf-8")
         entered = set() if drawn_only else {
-            n for n in re.findall(r"\]\(([^)#\s/]+\.md)(?:#[^)]*)?\)", text) if n in flows}
+            n for n in _flow_links(conv.dialect.read(text)) if n in flows}
         chapter = chapters[name]
-        for drawn in (chapter.subflows if chapter else ()):
+        for drawn in (chapter.flow.subflow_ids() if chapter else ()):
             entered |= {n for n, c in chapters.items() if c and n != name and expands(drawn, c)}
         enters[name] = entered - {name}
     return enters
@@ -398,24 +407,13 @@ def _where_drawn(spec: Path, conv: Conventions) -> dict[tuple[str, str], int]:
     from goldspec import nodes as node_format
     from goldspec.review import expands
 
-    flows = {p.name: node_format.read(p) for p in _flow_files(spec, conv)}
+    flows = {p.name: node_format.read(p, conv.dialect) for p in _flow_files(spec, conv)}
     found = {}
     for parent, chapter in flows.items():
-        if not chapter or not chapter.subflows:
+        if not chapter or not chapter.flow.subflow_ids():
             continue
-        pointed = set().union(*chapter.edges.values()) if chapter.edges else set()
-        frontier = [v for v in chapter.edges if v not in pointed]
-        reached = {v: 0 for v in frontier}
-        while frontier:
-            nearer = []
-            for var in frontier:
-                for nxt in sorted(chapter.edges.get(var, ())):
-                    if nxt not in reached:
-                        reached[nxt] = reached[var] + 1
-                        nearer.append(nxt)
-            frontier = nearer
-        step_at = {chapter.var2id[v]: d for v, d in reached.items() if v in chapter.var2id}
-        for drawn in chapter.subflows:
+        step_at = chapter.flow.step_depths()
+        for drawn in chapter.flow.subflow_ids():
             for child, theirs in flows.items():
                 if theirs and child != parent and expands(drawn, theirs) and drawn in step_at:
                     found[(parent, child)] = step_at[drawn]
@@ -486,12 +484,20 @@ def reading_order(spec: Path, conv: Conventions) -> tuple[list, list, str]:
     return rows, sorted(set(enters) - set(distance), key=_in_step_order), note
 
 
-def chapter_title(path: Path) -> str:
-    """A chapter's `# ` heading, as its author named it."""
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line.startswith("# "):
-            return line[2:].strip()
-    return ""
+def chapter_title(path: Path, dialect=None) -> str:
+    """A chapter's top-level heading, as its author named it."""
+    dialect = dialect or Dialect.default()
+    return dialect.read(path.read_text(encoding="utf-8")).title()
+
+
+def _flow_links(document) -> set:
+    """The files a document links to, by bare name: `chapter-2.md`, not a path or an address."""
+    found = set()
+    for target, _ in document.links():
+        name = target.split("#")[0]
+        if name.endswith(".md") and "/" not in name and not any(c.isspace() for c in name):
+            found.add(name)
+    return found
 
 
 def render_reading_order(spec: Path, conv: Conventions) -> str:
@@ -505,14 +511,14 @@ def render_reading_order(spec: Path, conv: Conventions) -> str:
     counts = case_counts(spec, conv)
     any_cases = any(sum(c.values()) for c in counts.values())
     for depth, name in rows:
-        title = chapter_title(where / name)
+        title = chapter_title(where / name, conv.dialect)
         held = (" · " + " · ".join(f"{n} {kind}" for kind, n in counts[name].items())
                 if any_cases else "")
         lines.append(f"{'  ' * depth}{name}" + (f" — {title}" if title else "") + held)
     if unreached:
         lines += ["", "unreached — nothing above draws or links these, so a reader starting at the "
                       "top never arrives:"]
-        lines += [f"  {name}" + (f" — {t}" if (t := chapter_title(where / name)) else "")
+        lines += [f"  {name}" + (f" — {t}" if (t := chapter_title(where / name, conv.dialect)) else "")
                   for name in unreached]
     return "\n".join(lines) + "\n"
 
@@ -565,7 +571,7 @@ def _readme(spec: Path, conv: Conventions, report: Report) -> None:
         return
     start = rows[0][1]
     linked = {Path(target.split("#")[0]).name
-              for target in re.findall(r"\]\(([^)\s]+)\)", path.read_text(encoding="utf-8"))}
+              for target, _ in conv.dialect.read(path.read_text(encoding="utf-8")).links()}
     if start not in linked:
         report.problems.append(
             f"{spec.name}/{README} does not link the main flow {start} — a reader is sent somewhere "
@@ -578,7 +584,7 @@ def _steps_by_chapter(spec: Path, conv: Conventions) -> dict[str, list[str]]:
 
     found = {}
     for md in _flow_files(spec, conv):
-        chapter = node_format.read(md)
+        chapter = node_format.read(md, conv.dialect)
         found[md.name] = [node.id for node in (chapter.nodes if chapter else ())]
     return found
 
@@ -705,8 +711,9 @@ def _review(spec: Path, conv: Conventions, report: Report) -> None:
         linked += sorted((Path(other) / theirs.flow_dir).glob(theirs.flow_glob))
 
     for path in flows:
-        report.problems += process_checks.review(path, linked, _chapter_prefix(path, conv))
-        seen = process_checks.observations(path, linked)
+        report.problems += process_checks.review(path, linked, _chapter_prefix(path, conv),
+                                                 conv.dialect)
+        seen = process_checks.observations(path, linked, conv.dialect)
         if seen:
             report.checked.append(
                 f"{path.name}: {len(seen)} observation(s) — an element nothing downstream takes is "
@@ -736,7 +743,7 @@ def _nodes(spec: Path, conv: Conventions, report: Report) -> None:
     flows = _flow_files(spec, conv)
     converted = {}
     for path in flows:
-        chapter = node_format.read(path)
+        chapter = node_format.read(path, conv.dialect)
         if chapter is not None:
             converted[path] = chapter
 
@@ -757,7 +764,7 @@ def _nodes(spec: Path, conv: Conventions, report: Report) -> None:
         # without comparing anything.
         # Every id the diagram draws. `faults` holds a block to the namespaced ones and a drawn id to
         # all of them, so a misnumbered step is reported as misnumbered and not also as undrawn.
-        found = node_format.faults(chapter, prefix, set(chapter.var2id.values()))
+        found = node_format.faults(chapter, prefix, chapter.flow.step_ids())
         report.problems += found
 
 

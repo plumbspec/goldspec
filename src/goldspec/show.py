@@ -18,7 +18,7 @@ from pathlib import Path
 
 from goldspec import nodes
 from goldspec.conventions import Conventions
-from goldspec.specgate import _flow_files, named_id_pattern, chapter_title, reading_order, render_reading_order
+from goldspec.specgate import _flow_files, named_id_pattern, reading_order, render_reading_order
 
 #: What a part is held to, in bytes (`spe6-3-1-sr3`). Bytes because that is all this can count; what
 #: a model's context takes of it is unmeasured (`spe6-3-1-u2`).
@@ -32,10 +32,9 @@ SECTIONS = (("ur", "User Requirements"), ("sr", "System Requirements"),
 KIND = {"ur": "user requirement", "sr": "system requirement", "nfr": "non-functional requirement",
         "u": "unknown"}
 
-_STAMP = re.compile(r"^\*\*Last updated\*\*\s*(.+?)\s*$", re.M)
-_KINDED = re.compile(r"^\*\*[^*]*`([A-Za-z]+\d*(?:-\d+)*-([PUD])\d+)`")
+#: What introduces the date a chapter was last updated.
+STAMP = "Last updated"
 KINDED = {"P": "parameter", "D": "decision", "U": "unknown"}
-_BULLET = re.compile(r"^\s*(?:[*+-]|\d+[.)])\s")
 
 
 class NothingNamed(Exception):
@@ -43,44 +42,24 @@ class NothingNamed(Exception):
 
 
 def _stamp(chapter: nodes.Chapter) -> str:
-    found = _STAMP.search(chapter.text)
-    return found.group(1) if found else "no stamp"
-
-
-def _ends(line: str) -> bool:
-    """Whether a line closes whatever it follows: a heading, a rule, or a blank."""
-    return not line.strip() or line.startswith("#") or line.strip() == "---"
+    return chapter.document.labelled(STAMP) or "no stamp"
 
 
 def _step_lines(chapter: nodes.Chapter, node_id: str) -> tuple[int, int]:
     """First and last line, counted from 1, of the step's own block."""
-    lines = chapter.text.splitlines()
-    start = next(i for i, line in enumerate(lines)
-                 if (m := nodes._NODE.match(line)) and m.group(1) == node_id)
-    end = start
-    for i in range(start + 1, len(lines)):
-        if lines[i].startswith(("## ", "### ")) or lines[i].strip() == "---":
-            break
-        if lines[i].strip():
-            end = i
-    return start + 1, end + 1
+    node = chapter.node(node_id)
+    if node is None:
+        raise StopIteration(node_id)
+    return node.span
 
 
 def _requirement(chapter: nodes.Chapter, node_id: str, req_id: str) -> tuple[str, int, int]:
     """A requirement's whole text, its wrapped lines joined, and the lines it was read from."""
-    lines = chapter.text.splitlines()
-    first, last = _step_lines(chapter, node_id)
-    opener = re.compile(rf"^\s*\*\s+{re.escape(req_id)}\s*[-\u2013\u2014]\s*(.+)$")
-    for i in range(first - 1, last):
-        found = opener.match(lines[i])
-        if found:
-            parts, end = [found.group(1).strip()], i
-            while (end + 1 < last and not _ends(lines[end + 1])
-                   and not _BULLET.match(lines[end + 1])):
-                end += 1
-                parts.append(lines[end].strip())
-            return " ".join(parts), i + 1, end + 1
-    raise NothingNamed(req_id)
+    node = chapter.node(node_id)
+    req = next((r for r in node.requirements if r.id == req_id), None) if node else None
+    if req is None:
+        raise NothingNamed(req_id)
+    return req.text, req.line, req.last or req.line
 
 
 class _Corpus:
@@ -88,7 +67,7 @@ class _Corpus:
 
     def __init__(self, spec: Path, conv: Conventions):
         self.spec, self.conv = spec, conv
-        self.chapters = [c for path in _flow_files(spec, conv) if (c := nodes.read(path))]
+        self.chapters = [c for path in _flow_files(spec, conv) if (c := nodes.read(path, conv.dialect))]
 
     def step(self, ident: str):
         for chapter in self.chapters:
@@ -121,39 +100,14 @@ class _Corpus:
 
 def _neighbours(chapter: nodes.Chapter, node: nodes.Node) -> tuple[list, list]:
     """The steps the flow runs directly before and after this one, a decision passed through."""
-    var = chapter.id2var.get(node.id)
-    if var is None:
-        return [], []
     steps = {n.id for n in chapter.nodes}
-    backwards: dict = {}
-    for a, targets in chapter.edges.items():
-        for b in targets:
-            backwards.setdefault(b, set()).add(a)
-
-    def walk(edges: dict) -> list:
-        found, seen, todo = [], {var}, [var]
-        while todo:
-            for nxt in sorted(edges.get(todo.pop(0), ())):
-                if nxt in seen:
-                    continue
-                seen.add(nxt)
-                ident = chapter.var2id.get(nxt)
-                if ident in steps:
-                    found.append(ident)
-                else:
-                    todo.append(nxt)
-        return found
-
-    return walk(backwards), walk(chapter.edges)
+    return (chapter.flow.steps_before(node.id, among=steps),
+            chapter.flow.steps_after(node.id, among=steps))
 
 
 def _owner(chapter: nodes.Chapter, line: int) -> str:
     """The step a line (counted from 1) sits in, or the chapter's own name above its steps."""
-    for node in chapter.nodes:
-        first, last = _step_lines(chapter, node.id)
-        if first <= line <= last:
-            return node.id
-    return chapter.path.stem
+    return chapter.owner_of(line) or chapter.path.stem
 
 
 def _named_in(corpus: _Corpus, ident: str, own: tuple = ()) -> str:
@@ -162,12 +116,8 @@ def _named_in(corpus: _Corpus, ident: str, own: tuple = ()) -> str:
     an_id = named_id_pattern(corpus.conv)
     found: dict = {}
     for chapter in corpus.chapters:
-        fenced = False
-        for number, line in enumerate(chapter.text.splitlines(), 1):
-            if line.lstrip().startswith("```"):
-                fenced = not fenced
-                continue
-            if fenced or (chapter.path, number) in own:
+        for number, line in chapter.document.prose():
+            if (chapter.path, number) in own:
                 continue
             if any(m.group(0) == ident for m in an_id.finditer(line)):
                 found.setdefault(_owner(chapter, number), []).append(number)
@@ -256,20 +206,16 @@ def _requirement_part(corpus: _Corpus, chapter: nodes.Chapter, node: nodes.Node,
 
 def _kinded_part(corpus: _Corpus, chapter: nodes.Chapter, ident: str) -> str:
     """The paragraph that states a decision or a parameter (`spe6-3-1-sr7`)."""
-    lines = chapter.text.splitlines()
-    start = next(i for i, line in enumerate(lines)
-                 if (m := _KINDED.match(line)) and m.group(1) == ident)
-    end = start
-    while end + 1 < len(lines) and lines[end + 1].strip():
-        end += 1
-    text = " ".join(line.strip() for line in lines[start:end + 1]).replace("**", "")
-    owner = _owner(chapter, start + 1)
+    paragraph = chapter.document.declaring(ident)
+    start, end = paragraph.line, paragraph.last()
+    text = paragraph.text.quoted()
+    owner = _owner(chapter, start)
     where = (f"the whole flow of {chapter.path.name}" if owner == chapter.path.stem
-             else f"step {owner} · {next(n.title for n in chapter.nodes if n.id == owner)}")
-    own = tuple((chapter.path, n) for n in range(start + 1, end + 2))
-    kind = KINDED[_KINDED.match(lines[start]).group(2)]
+             else f"step {owner} · {chapter.node(owner).title}")
+    own = tuple((chapter.path, n) for n in range(start, end + 1))
+    kind = KINDED[ident.rsplit("-", 1)[1][0]]
     return "\n".join([
-        f"{ident} · {kind} of {where}", _header(chapter, start + 1, end + 1), "", text, "",
+        f"{ident} · {kind} of {where}", _header(chapter, start, end), "", text, "",
         _named_in(corpus, ident, own), "",
         f"Ask next: goldspec show {owner if owner != chapter.path.stem else chapter.path.stem}"
         f" ({'the step it is stated under' if owner != chapter.path.stem else 'this chapter'})"]) + "\n"
@@ -277,7 +223,7 @@ def _kinded_part(corpus: _Corpus, chapter: nodes.Chapter, ident: str) -> str:
 
 def _chapter_part(chapter: nodes.Chapter) -> str:
     steps = [(n.id, n.title) for n in chapter.nodes]
-    head = [chapter_title(chapter.path) or chapter.path.name,
+    head = [chapter.document.title() or chapter.path.name,
             _header(chapter, 1, len(chapter.text.splitlines())), ""]
     asks = f"Ask next: goldspec show {steps[0][0]}" if steps else "Ask next: goldspec show"
     text = "\n".join([*head, *[f"  {i} · {t}" for i, t in steps], "", asks]) + "\n"
