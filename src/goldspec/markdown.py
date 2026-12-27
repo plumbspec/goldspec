@@ -155,6 +155,10 @@ class Markdown:
     name = "markdown"
 
     def read(self, text: str) -> Document:
+        # Lines are counted by `\n`, so text that ends them with CR LF is read as the same text with the
+        # CR gone: the same chapter on two machines is the same document, and a fence's source never
+        # carries a stray `\r` into whatever reads the drawing.
+        text = text.replace("\r\n", "\n")
         return Document(tuple(_Reader(text).blocks()), text)
 
     def __eq__(self, other) -> bool:
