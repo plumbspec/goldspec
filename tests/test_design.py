@@ -37,12 +37,15 @@ SRC = Path(__file__).resolve().parent.parent / "src" / "goldspec"
 CONTRACTS = ("diagram.py", "document.py", "finding.py")
 IMPLEMENTATIONS = ("mermaid.py", "markdown.py")
 JOINT = ("dialect.py",)
-NEW = CONTRACTS + IMPLEMENTATIONS + JOINT
+#: The protocol layer an agent's tools are served through: a leaf, and the same text in plumb (`test_mcpwire`).
+WIRE = ("mcpwire.py",)
+NEW = CONTRACTS + IMPLEMENTATIONS + JOINT + WIRE
 
 #: What each may import from this package. The standard library is not restricted.
 MAY_IMPORT = {
     "document.py": set(),
     "finding.py": set(),
+    "mcpwire.py": set(),
     "diagram.py": {"document", "finding"},
     "markdown.py": {"document"},
     "mermaid.py": {"diagram", "document", "finding"},

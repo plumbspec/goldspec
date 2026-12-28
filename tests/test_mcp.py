@@ -113,14 +113,14 @@ def test_a_call_that_cannot_run_is_a_result_naming_why(monkeypatch, tmp_path):
 
 WRITES_PAST_PYTHON = '''
 import os, subprocess, sys
-from goldspec import mcp
+from goldspec import mcpwire
 
 def noisy(arguments):
     os.write(1, b"written straight to descriptor 1\\n")
     subprocess.run([sys.executable, "-c", "print('printed by a child that inherited stdout')"])
     return "the result", False
 
-raise SystemExit(mcp.stdio([mcp.Tool("noisy", "noisy", "writes everywhere", {}, [], noisy)],
+raise SystemExit(mcpwire.stdio([mcpwire.Tool("noisy", "noisy", "writes everywhere", {}, [], noisy)],
                            name="t", version="0", instructions=""))
 '''
 
@@ -148,7 +148,7 @@ def test_calls_sent_before_the_last_is_answered_run_in_the_order_sent():
     order: the board caught a story answered before the board that made it."""
     import time
 
-    from goldspec import mcp
+    from goldspec import mcpwire
 
     ran: list[int] = []
 
@@ -161,13 +161,13 @@ def test_calls_sent_before_the_last_is_answered_run_in_the_order_sent():
         ran.append(int(arguments["n"]))
         return str(len(ran)), False
 
-    tools = [mcp.Tool("slow", "slow", "", {}, [], slow),
-             mcp.Tool("quick", "quick", "", {"n": {"type": "string"}}, ["n"], quick)]
+    tools = [mcpwire.Tool("slow", "slow", "", {}, [], slow),
+             mcpwire.Tool("quick", "quick", "", {"n": {"type": "string"}}, ["n"], quick)]
     sent = [_request(0, "tools/call", {"name": "slow", "arguments": {}})] + [
         _request(n, "tools/call", {"name": "quick", "arguments": {"n": str(n)}}) for n in range(1, 41)]
     reader = io.BytesIO("".join(json.dumps(m) + "\n" for m in sent).encode())
     writer = io.BytesIO()
-    mcp.serve(tools, reader, writer, name="t", version="0", instructions="")
+    mcpwire.serve(tools, reader, writer, name="t", version="0", instructions="")
     assert ran == [0, *range(1, 41)], ran
 
 
@@ -231,12 +231,12 @@ def test_an_agent_asking_where_nothing_is_marked_is_told_how_to_name_it(monkeypa
 
 def _served(*messages) -> list[dict]:
     """Everything the server writes for ``messages``, in order: answers and its own requests."""
-    from goldspec import mcp
+    from goldspec import mcpwire
 
-    where = mcp.Tool("where", "where", "", {}, [], lambda arguments: (os.getcwd(), False))
+    where = mcpwire.Tool("where", "where", "", {}, [], lambda arguments: (os.getcwd(), False))
     reader = io.BytesIO("".join(json.dumps(m) + "\n" for m in messages).encode())
     writer = io.BytesIO()
-    mcp.serve([where], reader, writer, name="t", version="0", instructions="", marker="spec")
+    mcpwire.serve([where], reader, writer, name="t", version="0", instructions="", marker="spec")
     return [json.loads(line) for line in writer.getvalue().decode().splitlines()]
 
 
