@@ -16,6 +16,7 @@ import pytest
 
 from goldspec import check_spec_directory
 from goldspec.conventions import Conventions
+from goldspec.finding import Code
 from goldspec.nodes import Node, faults, read
 
 CLEAN = """# Chapter 1 — a customer places an order
@@ -95,6 +96,12 @@ def _chapter(tmp_path: Path, text: str = CLEAN) -> Path:
     return path
 
 
+def says(found, code, *words) -> bool:
+    """Whether a finding of this kind names every one of these. The kind is what is being asked; the
+    words only say which subject it is about, so a sentence can be improved without this objecting."""
+    return any(f.code is code and all(w in f.message for w in words) for f in found)
+
+
 def _check(tmp_path: Path, text: str = CLEAN, drawn=("ch1-1", "ch1-2")) -> list:
     return faults(read(_chapter(tmp_path, text)), "ch1", set(drawn))
 
@@ -134,26 +141,23 @@ def test_the_clean_fixture_is_clean(tmp_path):
 
 def test_a_node_not_namespaced_to_its_chapter_is_named(tmp_path):
     broken = CLEAN.replace("### ch1-2 ·", "### ch2-9 ·")
-    assert any("ch2-9" in f and "not namespaced" in f for f in _check(tmp_path, broken,
-                                                                     drawn=("ch1-1",)))
+    assert says(_check(tmp_path, broken, drawn=("ch1-1",)), Code.ID_NODE_NOT_NAMESPACED, "ch2-9")
 
 
 def test_a_node_drawn_and_never_expanded_is_named(tmp_path):
     """The half that goes unnoticed, because the diagram looks complete."""
-    assert any("ch1-3" in f and "no node block" in f
-               for f in _check(tmp_path, drawn=("ch1-1", "ch1-2", "ch1-3")))
+    assert says(_check(tmp_path, drawn=("ch1-1", "ch1-2", "ch1-3")), Code.FLOW_DRAWN_WITHOUT_A_NODE, "ch1-3")
 
 
 def test_a_node_expanded_and_not_in_the_flow_is_named(tmp_path):
-    assert any("ch1-2" in f and "not in the flow" in f
-               for f in _check(tmp_path, drawn=("ch1-1",)))
+    assert says(_check(tmp_path, drawn=("ch1-1",)), Code.FLOW_NODE_NOT_DRAWN, "ch1-2")
 
 
 def test_a_node_that_moves_nothing_is_named(tmp_path):
     broken = CLEAN.replace(
         "| ch1-2-inf1 | In | `order` | yes | ch1-1 |\n"
         "| ch1-2-inf2 | Out | `charge` | yes | observed |\n", "")
-    assert any("ch1-2" in f and "scenery" in f for f in _check(tmp_path, broken))
+    assert says(_check(tmp_path, broken), Code.NODE_NO_INFORMATION, "ch1-2")
 
 
 
@@ -166,12 +170,12 @@ def test_a_node_expanded_twice_is_named(tmp_path):
         "### ch1-1 · take the order again\n\n#### Information\n\n"
         "| Information | IO | Description | Required | Provenance |\n|---|---|---|---|---|\n"
         "| ch1-1-inf9 | In | `order` | yes | ch1-1 |\n\n## Glossary", 1)
-    assert any("ch1-1" in f and "more than once" in f for f in _check(tmp_path, broken))
+    assert says(_check(tmp_path, broken), Code.NODE_EXPANDED_TWICE, "ch1-1")
 
 
 def test_a_kinded_id_not_namespaced_to_its_chapter_is_named(tmp_path):
     broken = CLEAN.replace("`ch1-D1`", "`ch9-D1`")
-    assert any("ch9-D1" in f and "not namespaced" in f for f in _check(tmp_path, broken))
+    assert says(_check(tmp_path, broken), Code.ID_KINDED_NOT_NAMESPACED, "ch9-D1")
 
 
 def test_citing_another_chapters_unknown_is_not_declaring_one(tmp_path):
@@ -298,7 +302,7 @@ def test_a_flow_level_decision_is_namespaced_to_its_chapter(tmp_path):
     """`zz9-D9` between the diagram and `## Nodes` passed, on a spec with no other fault."""
     stray = FLOW_LEVEL.replace("`ch1-D2`", "`zz9-D9`")
     found = faults(read(_chapter(tmp_path, stray)), "ch1", {"ch1-1", "ch1-2"})
-    assert any("zz9-D9" in f and "namespaced" in f for f in found), found
+    assert says(found, Code.ID_FLOW_LEVEL_NOT_NAMESPACED, "zz9-D9"), found
 
 
 def test_one_number_series_covers_both_placements(tmp_path):
@@ -307,7 +311,7 @@ def test_one_number_series_covers_both_placements(tmp_path):
         "#### Unknowns",
         "#### Unknowns\n\n**Decision `ch1-D2` — the same id, at a node.** Restating.", 1)
     found = faults(read(_chapter(tmp_path, twice)), "ch1", {"ch1-1", "ch1-2"})
-    assert any("ch1-D2" in f and "more than once" in f for f in found), found
+    assert says(found, Code.ID_KINDED_STATED_TWICE, "ch1-D2"), found
 
 
 def test_a_requirement_bullet_nothing_can_read_is_named(tmp_path):
@@ -324,7 +328,7 @@ def test_a_requirement_bullet_nothing_can_read_is_named(tmp_path):
         where = tmp_path / f"case{at}"
         where.mkdir()
         found = faults(read(_chapter(where, broken)), "ch1", {"ch1-1", "ch1-2"})
-        assert any("ch1-1-ur1" in f and "nothing reads" in f for f in found), (
+        assert says(found, Code.REQUIREMENT_UNREADABLE, "ch1-1-ur1"), (
             f"a requirement written with {separator!r} between the id and the text was read as "
             f"nothing and reported as nothing: {found}")
 
@@ -343,7 +347,7 @@ def test_a_row_named_for_another_step_is_named(tmp_path):
     """The rule a requirement is already held to, and a row was not — with nothing saying which."""
     misfiled = CLEAN.replace("| ch1-2-inf1 |", "| ch1-1-inf9 |", 1)
     found = faults(read(_chapter(tmp_path, misfiled)), "ch1", {"ch1-1", "ch1-2"})
-    assert any("ch1-1-inf9" in f and "filed on the step that moves it" in f for f in found), found
+    assert says(found, Code.ROW_UNDER_THE_WRONG_NODE, "ch1-1-inf9"), found
 
 
 def test_the_clean_fixture_has_no_unreadable_requirement(tmp_path):
@@ -367,7 +371,7 @@ def test_a_table_row_nothing_can_read_is_named(tmp_path):
         where = tmp_path / f"row{at}"
         where.mkdir()
         found = faults(read(_chapter(where, broken)), "ch1", {"ch1-1", "ch1-2"})
-        assert any("nothing can read" in f for f in found), (
+        assert any(f.code is Code.ROW_UNREADABLE for f in found), (
             f"a row nothing could parse was dropped in silence rather than named: {found}")
 
 
@@ -399,7 +403,7 @@ def test_a_heading_quoted_in_a_code_block_is_not_a_section(tmp_path):
     """
     quoting = CLEAN + "\n\n## Working notes\n\n```\n## Input → process → output\n```\n"
     found = faults(read(_chapter(tmp_path, quoting)), "ch1", {"ch1-1", "ch1-2"})
-    assert not any("sections are" in f for f in found), (
+    assert not any(f.code is Code.CHAPTER_SECTIONS for f in found), (
         f"a `##` heading inside a fenced code block was read as a section: {found}")
 
 
@@ -415,12 +419,12 @@ def test_working_notes_are_exempt_only_where_they_belong(tmp_path):
     ok.mkdir(); bad.mkdir()
     trailing = CLEAN + "\n\n## Working notes — not part of the chapter\n\nstill thinking.\n"
     assert not [f for f in faults(read(_chapter(ok, trailing)), "ch1",
-                                  {"ch1-1", "ch1-2"}) if "sections are" in f], (
+                                  {"ch1-1", "ch1-2"}) if f.code is Code.CHAPTER_SECTIONS], (
         "a trailing working-notes section is not exempt, and the corpus writes one")
 
     leading = CLEAN.replace("## Nodes", "## Working notes — first?\n\nnope.\n\n## Nodes", 1)
     assert [f for f in faults(read(_chapter(bad, leading)), "ch1",
-                              {"ch1-1", "ch1-2"}) if "sections are" in f], (
+                              {"ch1-1", "ch1-2"}) if f.code is Code.CHAPTER_SECTIONS], (
         "working notes above the chapter's own sections passed the section check")
 
 
@@ -558,7 +562,7 @@ def test_taking_the_whole_elsewhere_is_not_a_demand_for_a_part(tmp_path):
     root = _corpus(tmp_path / "whole", PARENT, "order")
     found = cross_flow(root / "chapter-1-ordering.md",
                        sorted(root.glob("chapter-*.md")))
-    assert not [f for f in found if "does not declare" in f], found
+    assert not [f for f in found if f.code is Code.SUBFLOW_DOES_NOT_DECLARE], found
 
 
 def test_taking_a_part_elsewhere_is_a_demand_the_parent_must_carry(tmp_path):
@@ -572,4 +576,4 @@ def test_taking_a_part_elsewhere_is_a_demand_the_parent_must_carry(tmp_path):
     root = _corpus(tmp_path / "part", PARENT, "order.grade")
     found = cross_flow(root / "chapter-1-ordering.md",
                        sorted(root.glob("chapter-*.md")))
-    assert [f for f in found if "does not declare" in f and "order.grade" in f], found
+    assert says(found, Code.SUBFLOW_DOES_NOT_DECLARE, "order.grade"), found

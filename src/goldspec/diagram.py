@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from typing import NamedTuple, Optional, Protocol
 
 from goldspec.document import Fence
+from goldspec.finding import Code
 
 __all__ = ["KINDS", "Node", "Edge", "Role", "Link", "Fault", "Terminals", "Diagram", "Notation"]
 
@@ -85,10 +86,13 @@ class Link:
 
 @dataclass(frozen=True)
 class Fault:
-    """Something the notation cannot render, and the line of the file it is on."""
+    """Something the notation cannot render, the line of the file it is on, and what kind of fault it is.
+
+    A notation with nothing finer to say reports :attr:`Code.DIAGRAM_NOT_RENDERED`."""
 
     line: int
     message: str
+    code: Code = Code.DIAGRAM_NOT_RENDERED
 
 
 class Terminals(NamedTuple):

@@ -587,6 +587,14 @@ def test_the_notations_own_faults_are_reported_with_the_file_and_the_line(tmp_pa
                for problem in problems), problems
 
 
+def test_a_notation_with_nothing_finer_to_say_reports_the_general_kind_of_fault(tmp_path):
+    """A `Fault` made without a code is `DIAGRAM_NOT_RENDERED`, and the gate carries it as that kind."""
+    from goldspec.finding import Code
+
+    report = _gate(_toy_corpus(tmp_path, TOY_ORDER + "this is not a line\n"), _toy_dialect())
+    assert report.codes() == {Code.DIAGRAM_NOT_RENDERED: 1}
+
+
 def test_a_gate_not_handed_a_dialect_reads_markdown_drawn_in_mermaid(tmp_path):
     """The one default, so every existing caller is untouched."""
     from test_cli import CLEAN

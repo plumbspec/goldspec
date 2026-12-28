@@ -34,7 +34,7 @@ import pytest
 SRC = Path(__file__).resolve().parent.parent / "src" / "goldspec"
 
 #: The four modules the seams are made of, and the one that holds them together.
-CONTRACTS = ("diagram.py", "document.py")
+CONTRACTS = ("diagram.py", "document.py", "finding.py")
 IMPLEMENTATIONS = ("mermaid.py", "markdown.py")
 JOINT = ("dialect.py",)
 NEW = CONTRACTS + IMPLEMENTATIONS + JOINT
@@ -42,9 +42,10 @@ NEW = CONTRACTS + IMPLEMENTATIONS + JOINT
 #: What each may import from this package. The standard library is not restricted.
 MAY_IMPORT = {
     "document.py": set(),
-    "diagram.py": {"document"},
+    "finding.py": set(),
+    "diagram.py": {"document", "finding"},
     "markdown.py": {"document"},
-    "mermaid.py": {"diagram", "document"},
+    "mermaid.py": {"diagram", "document", "finding"},
     #: The one place the concrete pair is chosen — the composition root — so the one place that may
     #: know the implementations. Nothing else may.
     "dialect.py": {"diagram", "document", "markdown", "mermaid"},
@@ -61,7 +62,7 @@ def _tree(name: str) -> ast.Module:
 def test_a_class_extends_nothing_but_a_protocol_a_named_tuple_or_an_error(name):
     """Composition over inheritance, as a check. Sharing code by inheriting it is how a notation
     would come to depend on the quirks of another; sharing it by holding a collaborator is not."""
-    allowed = {"Protocol", "NamedTuple"}
+    allowed = {"Protocol", "NamedTuple", "Enum"}
     for node in ast.walk(_tree(name)):
         if isinstance(node, ast.ClassDef):
             for base in node.bases:

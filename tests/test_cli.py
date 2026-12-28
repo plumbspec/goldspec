@@ -37,7 +37,6 @@ faithful to its source and can never prove the source right. What pins the gate'
 as a floor on `spe6-3-7`, never as a verdict on the gate.
 """
 
-import ast
 import re
 from pathlib import Path
 
@@ -45,9 +44,9 @@ import pytest
 
 from goldspec.cli import main
 from goldspec.conventions import CITATION_MARKER, conventions_for
+from goldspec.finding import Code
 from goldspec.specgate import check_spec_directory
 
-SRC = Path(__file__).resolve().parent.parent / "src" / "goldspec"
 
 #: The one clean chapter every fixture is derived from. There is one format, so there is one of
 #: these; `CLEAN` and `CLEAN` are the same text under two names while callers are updated.
@@ -587,76 +586,74 @@ CASES: dict[str, dict[str, str]] = {
         .replace("START --> TAKE --> CHARGE --> DONE", "START --> TAKE --> DONE")),
 }
 
-#: Classes the command cannot reach, each with the reason it cannot.
+#: Kinds of fault the command cannot reach, each with the reason it cannot.
 #:
-#: **Listing is not excusing.** A class lands here only with a reason, and the count below still
-#: has to add up, so a new class cannot arrive unnoticed by being quietly unreachable.
+#: **Listing is not excusing.** A kind lands here only with a reason, and the check below still has to
+#: add up, so a new kind cannot arrive unnoticed by being quietly unreachable.
 #:
-#: One entry. `review.unconsumed` is an **observation** rather than a check: it reports an element
-#: nothing downstream takes, which is a flow's product about as often as it is waste, so it is
-#: counted on every run and never made a fault. No fixture can drive it through `main` as a
-#: problem, because nothing can. Everything else the gate carries runs through the command on
-#: every spec, so a class this file cannot trigger is a class nothing exercises.
-FLAG_GATED: set[str] = {"leaves with ... which nothing in ... takes"}
+#: One entry. `DIAGRAM_NOT_RENDERED` is what a notation with nothing finer to say reports about a drawing,
+#: and the only notation the command reads (Mermaid) always has something finer. A notation written for
+#: the contract reaches it, and `test_diagram_contract.py` holds it there.
+NOT_FROM_THE_COMMAND = {Code.DIAGRAM_NOT_RENDERED}
 
-#: What each fixture is here to make the gate say. Matched as a substring of one problem, so the
-#: wording may be improved without this file objecting — only the class disappearing fails it.
-EXPECTED: dict[str, str] = {
-    "no_subjects": "declares no subjects at all",
-    "flow_without_a_start": "the flow has no start",
-    "flow_without_an_end": "the flow has no end",
-    "rendering": "no classDef defines it",
-    "bare_delimiter": "inside an unquoted label",
-    "classdef_without_colour": "sets no `color:`",
-    "arrow_not_read": "is one this check does not read",
-    "node_sections_out_of_order": "not ['Nodes', 'Glossary']",
-    "node_chapter_with_no_nodes": "a Nodes section that declares no nodes",
-    "node_not_namespaced": "expected ch1-<n>, or the file name",
-    "node_expanded_twice": "is expanded more than once",
-    "node_moves_nothing": "states no information at all",
-    "node_kinded_id_not_namespaced": "#ch9-D1 is not namespaced to its chapter",
-    "flow_level_kinded_not_namespaced": "is stated for the whole flow and is not namespaced",
-    "flow_level_kinded_restated_at_a_node": "#ch1-D1 is stated more than once",
-    "requirement_nothing_can_read": "is written in a shape nothing reads",
-    "table_row_nothing_can_read": "has a table row nothing can read",
-    "row_named_for_another_step": "a row is filed on the step that moves it",
-    "node_drawn_and_never_expanded": "is drawn in the flow and has no node block",
-    "node_expanded_and_not_in_the_flow": "has a node block and is not in the flow",
-    "chain_break": "which no earlier step produces",
-    "attributed_figure": "attributes a figure",
-    "unpadded_series": "where the largest needs",
-    "no_stamp": "no stamp under the title",
-    "reports_build_status": "reports its own build status",
-    "colours_by_build_status": "colours the diagram by build status",
-    "node_sections_incomplete": "a reader looking for what constrains a step",
-    "requirement_named_for_another_node": "a constraint is filed on the step it constrains",
-    "requirement_stated_twice": "is stated more than once",
-    "carries_its_own_proof": "names the test that proves it",
-    "provenance_missing": "does not say where",
-    "provenance_out_is_not_a_way_of_making": "which is not a way a step makes something",
-    "provenance_names_no_step": "which is neither a step of this chapter",
-    "provenance_step_does_not_produce_it": "which does not produce it",
-    "provenance_flow_does_not_reach": "which the flow does not reach it from",
-    "prohibition_as_a_step": "produces nothing and reads as a prohibition",
-    "restates_a_step": "names a step this chapter already has",
-    "subflow_expanded_nowhere": "is drawn as a sub-flow and no chapter expands it",
-    "subflow_parent_short": "which the chapter it drills into needs and cannot make for itself",
-    "subflow_parent_overclaims": "claims to leave with",
-    "subflow_parent_takes_unused": "which no step of the chapter it drills into consumes",
-    "subflow_parent_hides_a_transit": "does not declare",
-    "subject_declared_twice": "is declared more than once —",
-    "cited_and_declared_nowhere": "declared nowhere in spec/",
-    "cited_a_requirement": "is a requirement of ch1-1, and a test cites the step",
-    "link_to_no_flow": "which is not a flow in",
-    "chapters_left_in_the_former_directory": "move them into spec/, or keep them where they are",
-    "cases_for_an_undeclared_story": "which no chapter declares — a case for a story",
-    "case_with_no_kind": "opens with no kind",
-    "case_with_no_expect": "carries no expect",
-    "readme_does_not_link_the_main_flow": "README.md does not link the main flow",
-    "named_in_prose_and_declared_nowhere": "ord9 is named in ord-take-an-order.md and declared nowhere",
-    "sibling_conventions_unreadable": "cannot be read under its own conventions",
-    "main_flow_leaves_a_flow_unreached": "is neither drawn from the main flow nor referenced",
-    "main_flow_names_no_flow": "names no flow in",
+#: What each fixture is here to make the gate find: the kind of fault, not the words saying it, so a
+#: sentence can be improved without this file objecting. Only a kind disappearing fails it.
+EXPECTED: dict[str, Code] = {
+    "no_subjects": Code.SPEC_DECLARES_NOTHING,
+    "flow_without_a_start": Code.FLOW_NO_START,
+    "flow_without_an_end": Code.FLOW_NO_END,
+    "rendering": Code.DIAGRAM_CLASS_UNDEFINED,
+    "bare_delimiter": Code.DIAGRAM_BARE_DELIMITER,
+    "classdef_without_colour": Code.DIAGRAM_CLASSDEF_WITHOUT_COLOUR,
+    "arrow_not_read": Code.DIAGRAM_UNREAD_ARROW,
+    "node_sections_out_of_order": Code.CHAPTER_SECTIONS,
+    "node_chapter_with_no_nodes": Code.CHAPTER_NO_NODES,
+    "node_not_namespaced": Code.ID_NODE_NOT_NAMESPACED,
+    "node_expanded_twice": Code.NODE_EXPANDED_TWICE,
+    "node_moves_nothing": Code.NODE_NO_INFORMATION,
+    "node_kinded_id_not_namespaced": Code.ID_KINDED_NOT_NAMESPACED,
+    "flow_level_kinded_not_namespaced": Code.ID_FLOW_LEVEL_NOT_NAMESPACED,
+    "flow_level_kinded_restated_at_a_node": Code.ID_KINDED_STATED_TWICE,
+    "requirement_nothing_can_read": Code.REQUIREMENT_UNREADABLE,
+    "table_row_nothing_can_read": Code.ROW_UNREADABLE,
+    "row_named_for_another_step": Code.ROW_UNDER_THE_WRONG_NODE,
+    "node_drawn_and_never_expanded": Code.FLOW_DRAWN_WITHOUT_A_NODE,
+    "node_expanded_and_not_in_the_flow": Code.FLOW_NODE_NOT_DRAWN,
+    "chain_break": Code.FLOW_NEEDS_WHAT_NOTHING_PRODUCES,
+    "attributed_figure": Code.PROSE_ATTRIBUTES_A_FIGURE,
+    "unpadded_series": Code.IDS_PADDED,
+    "no_stamp": Code.CHAPTER_NO_STAMP,
+    "reports_build_status": Code.PROSE_BUILD_STATUS,
+    "colours_by_build_status": Code.DIAGRAM_BUILD_STATUS_COLOUR,
+    "node_sections_incomplete": Code.NODE_SECTIONS,
+    "requirement_named_for_another_node": Code.REQUIREMENT_UNDER_THE_WRONG_NODE,
+    "requirement_stated_twice": Code.REQUIREMENT_STATED_TWICE,
+    "carries_its_own_proof": Code.PROSE_NAMES_THE_TEST,
+    "provenance_missing": Code.PROVENANCE_MISSING,
+    "provenance_out_is_not_a_way_of_making": Code.PROVENANCE_UNKNOWN_WAY,
+    "provenance_names_no_step": Code.PROVENANCE_NOT_A_STEP,
+    "provenance_step_does_not_produce_it": Code.PROVENANCE_DOES_NOT_PRODUCE,
+    "provenance_flow_does_not_reach": Code.PROVENANCE_NOT_REACHED,
+    "prohibition_as_a_step": Code.NODE_PRODUCES_NOTHING,
+    "restates_a_step": Code.ROW_RESTATES_A_STEP,
+    "subflow_expanded_nowhere": Code.SUBFLOW_NOT_EXPANDED,
+    "subflow_parent_short": Code.SUBFLOW_DOES_NOT_TAKE,
+    "subflow_parent_overclaims": Code.SUBFLOW_CLAIMS_TOO_MUCH,
+    "subflow_parent_takes_unused": Code.SUBFLOW_TAKES_THE_UNUSED,
+    "subflow_parent_hides_a_transit": Code.SUBFLOW_DOES_NOT_DECLARE,
+    "subject_declared_twice": Code.SPEC_SUBJECT_DECLARED_TWICE,
+    "cited_and_declared_nowhere": Code.CITATION_DECLARED_NOWHERE,
+    "cited_a_requirement": Code.CITATION_NAMES_A_PART,
+    "link_to_no_flow": Code.FLOW_LINK_NOT_A_FLOW,
+    "chapters_left_in_the_former_directory": Code.SPEC_CHAPTERS_IN_FORMER_DIRECTORY,
+    "cases_for_an_undeclared_story": Code.CASE_FOR_AN_UNDECLARED_STORY,
+    "case_with_no_kind": Code.CASE_NO_KIND,
+    "case_with_no_expect": Code.CASE_NO_EXPECT,
+    "readme_does_not_link_the_main_flow": Code.README_DOES_NOT_LINK_MAIN_FLOW,
+    "named_in_prose_and_declared_nowhere": Code.PROSE_NAMES_AN_UNDECLARED_ID,
+    "sibling_conventions_unreadable": Code.SIBLING_UNREADABLE,
+    "main_flow_leaves_a_flow_unreached": Code.FLOW_UNREACHED,
+    "main_flow_names_no_flow": Code.FLOW_MAIN_NAMES_NO_FILE,
 }
 
 
@@ -716,15 +713,15 @@ def test_the_command_says_exactly_what_the_gate_found(case, tmp_path, capsys):
 def test_each_fixture_still_produces_the_fault_it_is_here_for(case, tmp_path):
     """The correspondence test passes vacuously against a spec that stopped being broken.
 
-    Every fixture above is hand-written, and a gate whose wording or parsing moves can quietly stop
-    finding the thing one was built to trigger. Correspondence would still hold — nothing printed,
-    nothing expected, zero equals zero — and the class would be untested with every test green.
+    Every fixture above is hand-written, and a gate whose parsing moves can quietly stop finding the
+    thing one was built to trigger. Correspondence would still hold — nothing printed, nothing expected,
+    zero equals zero — and the kind would be untested with every test green.
     """
-    problems = _gate(_build(tmp_path, case)).problems
+    report = _gate(_build(tmp_path, case))
 
-    assert any(EXPECTED[case] in problem for problem in problems), (
-        f"the {case!r} fixture no longer makes the gate say {EXPECTED[case]!r}, so the "
-        f"correspondence proved for it is proved over a clean spec:\n{problems}")
+    assert EXPECTED[case] in report.codes(), (
+        f"the {case!r} fixture no longer makes the gate find {EXPECTED[case].value}, so the "
+        f"correspondence proved for it is proved over a clean spec:\n{report.problems}")
 
 
 def test_no_fixture_is_broken_by_accident(tmp_path):
@@ -732,86 +729,21 @@ def test_no_fixture_is_broken_by_accident(tmp_path):
     assert _gate(_build(tmp_path, "clean")).problems == []
 
 
-#: The lists a fault message is appended to. `report.problems` is the gate's own; the other three
-#: are the local names `datadef`, `nodes` and `flowcheck` collect into before handing back.
-FAULT_LISTS = {"problems", "found", "conflicting", "duplicated"}
+def test_every_kind_of_fault_is_covered():
+    """A kind the gate can find and this file cannot trigger is an untested branch.
 
-
-def authored_fault_classes(module: Path) -> int:
-    """How many distinct fault messages one module writes.
-
-    Parsed rather than grepped, and this is the fourth shape of a guard that has been too narrow
-    three times. It first counted only `.append(` and missed the `+=` family; it then counted only
-    `specgate` while eight data-definition classes were being written in `datadef`; then `nodes`
-    arrived with eleven classes and `flowcheck` with three, and the count carried a literal `+ 1`
-    for the whole of `flowcheck` and nothing at all for `nodes` — so the node format shipped with
-    every one of its checks outside this guard.
-
-    A regex cannot survive that, because each fix was a new spelling: a different list name, a
-    wrapped call, an argument on the next line.
-
-    **Counting only `.append` was the fourth time it was too narrow**, and the checks moved out
-    from under it: a check that `return`s a list comprehension of f-strings emits exactly as many
-    classes as one that appends them, and eleven of them had become invisible here. So what is
-    counted is the *message* — a string or an f-string that becomes an element of a list this
-    module hands back as faults — however it gets there.
+    The vocabulary is `goldspec.finding.Code`, and a fault cannot be made without a member of it, so a
+    kind arriving anywhere in the gate arrives here. `test_findings.py` holds that every member is made
+    by something in the source; this holds that every one is made by a fixture, or says why not.
     """
-    tree = ast.parse(module.read_text(encoding="utf-8"))
-
-    def is_message(node) -> bool:
-        # A message, not a record: a node appending `Element(...)` to a list it happens to call
-        # `found` is a parse step, and counting it would demand a fixture for something that
-        # reports nothing.
-        if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "Fault" and node.args:
-            # A notation reports a fault as a value carrying the line and the message; the message
-            # is the class.
-            return is_message(node.args[-1])
-        return isinstance(node, ast.JoinedStr) or (
-            isinstance(node, ast.Constant) and isinstance(node.value, str))
-
-    faults = 0
-    for node in ast.walk(tree):
-        # Appended to a list of faults …
-        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                and node.func.attr == "append" and node.args):
-            target = node.func.value
-            name = target.attr if isinstance(target, ast.Attribute) else getattr(target, "id", None)
-            if name in FAULT_LISTS and is_message(node.args[0]):
-                faults += 1
-            continue
-        # … or built inline: returned, assigned to a fault list, or added to one. All three are the
-        # same act, and counting only the first spelling is how eleven classes went unexercised.
-        built = None
-        if isinstance(node, ast.Return):
-            built = node.value
-        elif isinstance(node, (ast.Assign, ast.AugAssign)):
-            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-            named = {t.id for t in targets if isinstance(t, ast.Name)}
-            if named & FAULT_LISTS:
-                built = node.value
-        if isinstance(built, ast.ListComp):
-            faults += 1 if is_message(built.elt) else 0
-        elif isinstance(built, ast.List):
-            faults += sum(1 for part in built.elts if is_message(part))
-    return faults
-
-
-def test_every_fault_class_is_covered():
-    """A class the gate can emit and this file cannot trigger is an untested branch.
-
-    Counted out of the gate's own source across every module of it, so a class arriving in a module
-    this file has never heard of fails here rather than shipping unexercised — which is exactly
-    what happened to the eleven node-format classes and two of flowcheck's three.
-    """
-    emitted = sum(authored_fault_classes(module) for module in sorted(SRC.glob("*.py")))
-    # Distinct *classes*, not fixtures: several fixtures may drive one class, and counting cases
-    # would make adding a second route to an already-covered fault look like a coverage gain.
     covered = set(EXPECTED.values())
 
-    assert len(covered) + len(FLAG_GATED) == emitted, (
-        f"the gate emits {emitted} fault class(es); this file has data for {len(covered)} and "
-        f"records {len(FLAG_GATED)} as unreachable from the command. An uncovered class is a "
-        "branch nothing here would notice breaking — add a fixture, or say why it cannot fire")
+    assert covered | NOT_FROM_THE_COMMAND == set(Code), (
+        f"without a fixture: {sorted(c.value for c in set(Code) - covered - NOT_FROM_THE_COMMAND)}; "
+        f"listed as unreachable and also covered: {sorted(c.value for c in covered & NOT_FROM_THE_COMMAND)}. "
+        "An uncovered kind is a branch nothing here would notice breaking — add a fixture, or say why "
+        "it cannot fire")
+    assert len(set(EXPECTED.values())) == len(EXPECTED), "two fixtures are here for one kind of fault"
 
 
 # ---- the same faults, through the entry point ------------------------------------------------

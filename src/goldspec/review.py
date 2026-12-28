@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 
 from goldspec.corpus import Corpus
+from goldspec.finding import Code, Finding
 
 #: A prohibition reads as a rule rather than an act. Paired with an empty Out it is the shape of a
 #: constraint filed as a step.
@@ -99,8 +100,8 @@ def chain(chapter) -> list[str]:
                          and e not in spare)
         if missing:
             found.append(
-                f"{chapter.name}#{node.id} needs {', '.join(missing)}, which no earlier step "
-                f"produces — either a step is missing an output, or a step is missing")
+                Finding(Code.FLOW_NEEDS_WHAT_NOTHING_PRODUCES, f"{chapter.name}#{node.id} needs {', '.join(missing)}, which no earlier step "
+                f"produces — either a step is missing an output, or a step is missing"))
     return found
 
 
@@ -130,7 +131,7 @@ def unconsumed(chapter, siblings=(), corpus=None) -> list[str]:
     """
     by_id = {n.id: n for n in chapter.nodes}
     elsewhere = _read_elsewhere(siblings, chapter.name, corpus) if siblings else set()
-    found = []
+    candidates = []
     for node in chapter.nodes:
         if not chapter.flow.has_step(node.id):
             continue
@@ -143,15 +144,15 @@ def unconsumed(chapter, siblings=(), corpus=None) -> list[str]:
                       if e not in downstream and not any(d.startswith(e + ".") for d in downstream))
         if idle:
             where = "this chapter or anywhere linked" if siblings else "this chapter"
-            found.append(f"{chapter.name}#{node.id} leaves with {', '.join(idle)}, which nothing in "
+            candidates.append(f"{chapter.name}#{node.id} leaves with {', '.join(idle)}, which nothing in "
                          f"{where} takes — work being done for nobody")
-    return found
+    return candidates
 
 
 def prohibitions(chapter) -> list[str]:
     """A node that produces nothing and reads as a rule is a constraint filed as a step."""
-    return [f"{chapter.name}#{node.id} produces nothing and reads as a prohibition — a rule the "
-            f"process obeys rather than an act somebody performs"
+    return [Finding(Code.NODE_PRODUCES_NOTHING, f"{chapter.name}#{node.id} produces nothing and reads as a prohibition — a rule the "
+            f"process obeys rather than an act somebody performs")
             for node in chapter.nodes
             if not node.produces and _PROHIBITION.search(node.title)]
 
@@ -159,11 +160,11 @@ def prohibitions(chapter) -> list[str]:
 def build_status(chapter) -> list[str]:
     """A spec states what is to be built. Whether it is built is the board's answer."""
     text, name = chapter.text, chapter.name
-    found = [f"{name}: line {text[:m.start()].count(chr(10)) + 1} reports its own build status "
-             f"({m.group(0)!r}) — the board derives that"
+    found = [Finding(Code.PROSE_BUILD_STATUS, f"{name}: line {text[:m.start()].count(chr(10)) + 1} reports its own build status "
+             f"({m.group(0)!r}) — the board derives that")
              for m in _BUILD_STATUS.finditer(text)]
-    found += [f"{name}: line {role.line} colours the diagram by build status (a `{role.name}` "
-              f"class) — the board derives that"
+    found += [Finding(Code.DIAGRAM_BUILD_STATUS_COLOUR, f"{name}: line {role.line} colours the diagram by build status (a `{role.name}` "
+              f"class) — the board derives that")
               for role in chapter.flow.roles if role.name.lower() in _BUILD_ROLES]
     return found
 
@@ -196,8 +197,8 @@ def carries_proof(chapter) -> list[str]:
     for paragraph in document.paragraphs():
         if paragraph.text.plain.startswith("Spec source:"):
             at.setdefault(paragraph.line, document.lines(paragraph.line, paragraph.line))
-    return [f"{name}: line {line} names the test that proves it ({said.strip()[:48]!r}) — the "
-            f"annotation carries the citation, the board derives the rest"
+    return [Finding(Code.PROSE_NAMES_THE_TEST, f"{name}: line {line} names the test that proves it ({said.strip()[:48]!r}) — the "
+            f"annotation carries the citation, the board derives the rest")
             for line, said in sorted(at.items())]
 
 
@@ -209,8 +210,8 @@ def attribution(chapter) -> list[str]:
         owner = _OWNER.search(sentence)
         if owner and _FIGURE.search(sentence):
             line = text[:text.index(sentence)].count(chr(10)) + 1
-            found.append(f"{name}: line {line} attributes a figure ({owner.group(0)!r}) — "
-                         f"the measurement stands without an owner")
+            found.append(Finding(Code.PROSE_ATTRIBUTES_A_FIGURE, f"{name}: line {line} attributes a figure ({owner.group(0)!r}) — "
+                         f"the measurement stands without an owner"))
     return found
 
 
@@ -253,9 +254,9 @@ def restates_a_step(chapter) -> list[str]:
                 # reading its output.
                 if verb == n_verb or (len(words) > 1 and words <= n_words):
                     found.append(
-                        f"{name}#{row.row_id} names a step this chapter already has "
+                        Finding(Code.ROW_RESTATES_A_STEP, f"{name}#{row.row_id} names a step this chapter already has "
                         f"({node.id} \u00b7 {node.title}) \u2014 the row may be a layer below the "
-                        f"node it sits in")
+                        f"node it sits in"))
                     break
     return found
 
@@ -274,8 +275,9 @@ def stamped(chapter) -> list[str]:
     name = chapter.name
     if _STAMP.match(chapter.document.labelled(STAMP_LABEL) or ""):
         return []
-    return [f"{name}: no stamp under the title — a reader holding a printout cannot tell whether it "
-            f"is current (`spe6`)"]
+    return [Finding(Code.CHAPTER_NO_STAMP,
+                    f"{name}: no stamp under the title — a reader holding a printout cannot tell "
+                    f"whether it is current (`spe6`)")]
 
 
 def padded(chapter, prefix: str) -> list[str]:
@@ -315,8 +317,8 @@ def padded(chapter, prefix: str) -> list[str]:
             where = f" under {scope}" if scope else ""
             label = (f"node numbers{where}" if sigil == "__node__"
                      else f"`{sigil}` numbers{where}")
-            found.append(f"{name}: {label} are padded {sorted(widths)} where the largest needs "
-                         f"{want} — a plain sort will not order them")
+            found.append(Finding(Code.IDS_PADDED, f"{name}: {label} are padded {sorted(widths)} where the largest needs "
+                         f"{want} — a plain sort will not order them"))
     return found
 
 
@@ -341,27 +343,27 @@ def provenance(chapter) -> list[str]:
             prov, label = row.provenance, ", ".join(row.names)
             nid = node.id
             if not prov:
-                found.append(f"{name}#{nid} does not say where {label} comes from")
+                found.append(Finding(Code.PROVENANCE_MISSING, f"{name}#{nid} does not say where {label} comes from"))
                 continue
             if not row.is_in:
                 if prov.lower() not in _MADE:
-                    found.append(f"{name}#{nid} says {label} is `{prov}`, which is not a way a "
-                                 f"step makes something — one of {', '.join(sorted(_MADE))}")
+                    found.append(Finding(Code.PROVENANCE_UNKNOWN_WAY, f"{name}#{nid} says {label} is `{prov}`, which is not a way a "
+                                 f"step makes something — one of {', '.join(sorted(_MADE))}"))
                 continue
             if prov.lower() in _SUPPLIED:
                 continue
             if prov not in by_id:
-                found.append(f"{name}#{nid} takes {label} from `{prov}`, which is neither a step "
-                             f"of this chapter nor one of {', '.join(sorted(_SUPPLIED))}")
+                found.append(Finding(Code.PROVENANCE_NOT_A_STEP, f"{name}#{nid} takes {label} from `{prov}`, which is neither a step "
+                             f"of this chapter nor one of {', '.join(sorted(_SUPPLIED))}"))
                 continue
             produced = set(by_id[prov].produces)
             if not any(e in produced or e.split(".")[0] in produced for e in row.names):
-                found.append(f"{name}#{nid} takes {label} from {prov}, which does not produce it")
+                found.append(Finding(Code.PROVENANCE_DOES_NOT_PRODUCE, f"{name}#{nid} takes {label} from {prov}, which does not produce it"))
                 continue
             if (row.required.lower() == "yes" and chapter.flow.has_step(nid)
                     and chapter.flow.has_step(prov) and not chapter.flow.reaches(prov, nid)):
-                found.append(f"{name}#{nid} takes {label} from {prov}, which the flow does not "
-                             f"reach it from — required here, so it cannot be a later run's")
+                found.append(Finding(Code.PROVENANCE_NOT_REACHED, f"{name}#{nid} takes {label} from {prov}, which the flow does not "
+                             f"reach it from — required here, so it cannot be a later run's"))
     return found
 
 
@@ -397,7 +399,7 @@ def cross_flow(path: Path, siblings: list, corpus=None) -> list[str]:
                 child, child_path = ch, other
                 break
         if child is None:
-            found.append(f"{name}#{drawn} is drawn as a sub-flow and no chapter expands it")
+            found.append(Finding(Code.SUBFLOW_NOT_EXPANDED, f"{name}#{drawn} is drawn as a sub-flow and no chapter expands it"))
             continue
         gives = {n for c in child.nodes for n in c.produces}
         takes = {n for c in child.nodes for n in c.consumes}
@@ -410,19 +412,19 @@ def cross_flow(path: Path, siblings: list, corpus=None) -> list[str]:
         short = sorted(e for e in needs
                        if e not in p_in and e.split(".")[0] not in set(p_in))
         if short:
-            found.append(f"{name}#{drawn} does not take {', '.join(short)}, which the chapter it "
-                         f"drills into needs and cannot make for itself")
+            found.append(Finding(Code.SUBFLOW_DOES_NOT_TAKE, f"{name}#{drawn} does not take {', '.join(short)}, which the chapter it "
+                         f"drills into needs and cannot make for itself"))
         over = sorted(e for e in p_out
                       if e not in gives and e.split(".")[0] not in gives)
         if over:
-            found.append(f"{name}#{drawn} claims to leave with {', '.join(over)}, which no step of "
-                         f"the chapter it drills into produces")
+            found.append(Finding(Code.SUBFLOW_CLAIMS_TOO_MUCH, f"{name}#{drawn} claims to leave with {', '.join(over)}, which no step of "
+                         f"the chapter it drills into produces"))
         unused = sorted(e for e in p_in
                         if e not in takes and e.split(".")[0] not in takes
                         and not any(t.startswith(e + ".") for t in takes))
         if unused:
-            found.append(f"{name}#{drawn} takes {', '.join(unused)}, which no step of the chapter "
-                         f"it drills into consumes")
+            found.append(Finding(Code.SUBFLOW_TAKES_THE_UNUSED, f"{name}#{drawn} takes {', '.join(unused)}, which no step of the chapter "
+                         f"it drills into consumes"))
         # The sub-flow and everything it drills into, at whatever depth (`spe5-sr09`): an element
         # made and taken below the child never left it, so it is not owed at this step.
         elsewhere = _read_elsewhere(siblings, _beneath(Path(child_path), siblings, corpus), corpus)
@@ -438,8 +440,8 @@ def cross_flow(path: Path, siblings: list, corpus=None) -> list[str]:
                          and e not in p_out and e.split(".")[0] not in p_out
                          and (e in elsewhere or any(d.startswith(e + ".") for d in elsewhere)))
         if escapes:
-            found.append(f"{name}#{drawn} does not declare {', '.join(escapes)}, which the chapter "
-                         f"it drills into produces and another chapter consumes")
+            found.append(Finding(Code.SUBFLOW_DOES_NOT_DECLARE, f"{name}#{drawn} does not declare {', '.join(escapes)}, which the chapter "
+                         f"it drills into produces and another chapter consumes"))
     return found
 
 

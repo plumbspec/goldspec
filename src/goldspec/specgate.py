@@ -30,6 +30,7 @@ enough to always run, which is the only reason a gate is ever actually run.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -40,6 +41,7 @@ from pathlib import Path
 from goldspec.conventions import Conventions
 from goldspec.corpus import Corpus
 from goldspec.dialect import Dialect
+from goldspec.finding import Code, Finding
 
 #: What a clean spec nothing cites ends with (`spe5-ur11`): one command, teaching no method.
 NEXT_AFTER_CLEAN = ("write tests that cite this spec's ids, then prove them with: plumb board")
@@ -47,18 +49,34 @@ NEXT_AFTER_CLEAN = ("write tests that cite this spec's ids, then prove them with
 
 @dataclass
 class Report:
-    """What the gates found. `checked` matters as much as `problems`: a run that checked nothing
+    """What the gates found. `checked` matters as much as the findings: a run that checked nothing
     and found nothing is not a pass, and saying so is the difference between the two."""
 
     checked: list[str] = field(default_factory=list)
-    problems: list[str] = field(default_factory=list)
+    findings: list[Finding] = field(default_factory=list)
     #: The one command that is the author's next step, or empty when there is none (`spe5-ur11`).
     #: Derived on each run from what the folder holds and never kept anywhere (`spe5-sr16`).
     next_step: str = ""
 
     @property
+    def problems(self) -> list[str]:
+        """What each finding says, in the order found: what the command prints. A copy, so changing it
+        changes nothing; a fault is added with :meth:`add`."""
+        return [str(found) for found in self.findings]
+
+    def add(self, code: Code, message: str) -> None:
+        self.findings.append(Finding(code, message))
+
+    def extend(self, found) -> None:
+        self.findings.extend(found)
+
+    def codes(self) -> dict:
+        """How many findings there are of each kind."""
+        return dict(Counter(found.code for found in self.findings))
+
+    @property
     def ok(self) -> bool:
-        return not self.problems
+        return not self.findings
 
 
 # ---- the spec-directory tier ------------------------------------------------------------------
@@ -233,14 +251,14 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
         if left:
             # `spe1-sr7` — the chapters are there, in the directory they used to live in. Said, and
             # not read from: honouring a second location quietly is one nobody chose.
-            report.problems.append(
-                f"{spec.name}/ declares no subjects — its {len(left)} chapter(s) are in "
+            report.add(
+                Code.SPEC_CHAPTERS_IN_FORMER_DIRECTORY, f"{spec.name}/ declares no subjects — its {len(left)} chapter(s) are in "
                 f"{spec.name}/{FORMER_FLOW_DIR}/, and chapters are now the spec directory's own "
                 f"files: move them into {spec.name}/, or keep them where they are with "
                 f'flow_dir = "{FORMER_FLOW_DIR}" under [conventions] in goldspec.toml')
         else:
-            report.problems.append(
-                f"{spec.name}/ declares no subjects at all — this gate reads the steps of chapters "
+            report.add(
+                Code.SPEC_DECLARES_NOTHING, f"{spec.name}/ declares no subjects at all — this gate reads the steps of chapters "
                 f"in {flow_link(conv, conv.flow_glob)}, which matched {matched} of the {present} "
                 f"markdown file(s) there, which is never a state anybody intends. Either the spec "
                 f"is not there, or its flows are named differently from {conv.flow_glob!r}")
@@ -249,8 +267,8 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
     # no longer a disagreement to reconcile — it is two claims wearing one id, and whichever a
     # reader finds first wins silently.
     for subject in sorted({s for s in subjects if subjects.count(s) > 1}):
-        report.problems.append(
-            f"{subject} is declared more than once — a subject says one thing, and an id "
+        report.add(
+            Code.SPEC_SUBJECT_DECLARED_TWICE, f"{subject} is declared more than once — a subject says one thing, and an id "
             f"carrying two claims is answered for by whichever is read first")
 
     # What a test cites and what the spec declares, held against each other. This is the check the
@@ -285,12 +303,12 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
         for subject in sorted(cited):
             if ours.match(subject) and subject not in known and subject in owned:
                 step, what = owned[subject]
-                report.problems.append(
-                    f"{subject} is cited by a test and is {what} of {step}, and a test cites "
+                report.add(
+                    Code.CITATION_NAMES_A_PART, f"{subject} is cited by a test and is {what} of {step}, and a test cites "
                     f"the step — cite {step} instead")
             elif ours.match(subject) and subject not in known:
-                report.problems.append(
-                    f"{subject} is cited by a test and declared nowhere in {spec.name}/ — a "
+                report.add(
+                    Code.CITATION_DECLARED_NOWHERE, f"{subject} is cited by a test and declared nowhere in {spec.name}/ — a "
                     f"citation to a subject nobody wrote down reads as authoritative as any other")
 
     # `spe5-ur09` — what a chapter's prose names, held to what the corpus declares, as a test's
@@ -309,8 +327,8 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
     for md in corpus.files():
         for named in sorted(dict.fromkeys(m.group(0) for m in an_id.finditer(corpus.source(md).text))):
             if named not in known:
-                report.problems.append(
-                    f"{named} is named in {md.name} and declared nowhere in {spec.name}/ — a "
+                report.add(
+                    Code.PROSE_NAMES_AN_UNDECLARED_ID, f"{named} is named in {md.name} and declared nowhere in {spec.name}/ — a "
                     f"reader sent there finds nothing; name what is there now, or drop it")
 
 
@@ -327,17 +345,17 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
         for block in corpus.source(md).document.fences(notation.fence):
             starts, ends = notation.read(block).terminals()
             if not starts:
-                report.problems.append(
-                    f"{md.name}: the flow has no start — every node is pointed at by another, so "
+                report.add(
+                    Code.FLOW_NO_START, f"{md.name}: the flow has no start — every node is pointed at by another, so "
                     "nothing says where it begins (spe6-1-4)")
             if not ends:
-                report.problems.append(
-                    f"{md.name}: the flow has no end — every node points at another, so nothing "
+                report.add(
+                    Code.FLOW_NO_END, f"{md.name}: the flow has no end — every node points at another, so nothing "
                     "says what it arrives at (spe6-1-4)")
 
-    rendering = [render(md.name, fault) for md in corpus.files()
+    rendering = [Finding(fault.code, render(md.name, fault)) for md in corpus.files()
                  for fault in conv.dialect.render_faults(corpus.source(md).document)]
-    report.problems += rendering
+    report.extend(rendering)
     report.checked.append(f"{len(corpus.files())} process flow(s) render")
     _nodes(corpus, report)
     _review(corpus, report)
@@ -364,8 +382,8 @@ def _dangling(corpus: Corpus, report: Report) -> None:
     for path in corpus.files():
         for name in sorted(_flow_links(corpus.source(path).document)):
             if fnmatch(name, conv.flow_glob) and name not in flows:
-                report.problems.append(
-                    f"{path.name} links {name}, which is not a flow in {flows_shown(spec, conv)} "
+                report.add(
+                    Code.FLOW_LINK_NOT_A_FLOW, f"{path.name} links {name}, which is not a flow in {flows_shown(spec, conv)} "
                     f"— write that chapter, or correct the link")
 
 
@@ -574,8 +592,8 @@ def _readme(corpus: Corpus, report: Report) -> None:
     linked = {Path(target.split("#")[0]).name
               for target, _ in conv.dialect.read(path.read_text(encoding="utf-8")).links()}
     if start not in linked:
-        report.problems.append(
-            f"{spec.name}/{README} does not link the main flow {start} — a reader is sent somewhere "
+        report.add(
+            Code.README_DOES_NOT_LINK_MAIN_FLOW, f"{spec.name}/{README} does not link the main flow {start} — a reader is sent somewhere "
             f"other than where the corpus starts; link {flow_link(conv, start)} from it")
 
 
@@ -596,19 +614,19 @@ def _cases(corpus: Corpus, report: Report) -> None:
     where = f"{conv.data_dir.strip('/')}/"
     for story, held in cases.items():
         if story not in steps:
-            report.problems.append(
-                f"{where}{story}/ holds cases for {story}, which no chapter declares — a case for a "
+            report.add(
+                Code.CASE_FOR_AN_UNDECLARED_STORY, f"{where}{story}/ holds cases for {story}, which no chapter declares — a case for a "
                 f"story nobody wrote down checks nothing; rename the directory for the story it "
                 f"is for, or remove it")
             continue
         for case in held:
             if case.kind not in KINDS:
-                report.problems.append(
-                    f"{where}{story}/{case.name}/ opens with no kind — name a case "
+                report.add(
+                    Code.CASE_NO_KIND, f"{where}{story}/{case.name}/ opens with no kind — name a case "
                     f"{', '.join(k + '-…' for k in KINDS)}, for what kind of input it is")
             elif case.expect is None:
-                report.problems.append(
-                    f"{where}{story}/{case.name}/ carries no expect — a case says what it must "
+                report.add(
+                    Code.CASE_NO_EXPECT, f"{where}{story}/{case.name}/ carries no expect — a case says what it must "
                     f"give: the output of a valid or corner case, the error of an invalid one")
 
     # `spe7-3-ur3`. One line for the corpus and one per story that has some kinds and not others:
@@ -665,13 +683,13 @@ def _reached(corpus: Corpus, report: Report) -> None:
                 f'with main_flow = "{likely}" under [conventions], and draw or link the rest from it')
         return
     if conv.main_flow not in enters:
-        report.problems.append(
-            f"the main flow {conv.main_flow} names no flow in {flows_shown(spec, conv)} — "
+        report.add(
+            Code.FLOW_MAIN_NAMES_NO_FILE, f"the main flow {conv.main_flow} names no flow in {flows_shown(spec, conv)} — "
             f"name a file there matching {conv.flow_glob!r}, or nothing can be reached from it")
         return
     for name in sorted(set(enters) - _below(conv.main_flow, enters)):
-        report.problems.append(
-            f"{name} is neither drawn from the main flow nor referenced from a flow that is — draw "
+        report.add(
+            Code.FLOW_UNREACHED, f"{name} is neither drawn from the main flow nor referenced from a flow that is — draw "
             f"it as a step of {conv.main_flow} or of a flow under it, or link it from one")
 
 
@@ -704,13 +722,13 @@ def _review(corpus: Corpus, report: Report) -> None:
         try:
             theirs = corpus.sibling(Path(other))
         except ConfigError as bad:
-            report.problems.append(f"the sibling {other} cannot be read under its own conventions "
+            report.add(Code.SIBLING_UNREADABLE, f"the sibling {other} cannot be read under its own conventions "
                                    f"— {bad}")
             continue
         linked += theirs.files()
 
     for path in flows:
-        report.problems += process_checks.review(path, linked, _chapter_prefix(path, conv), corpus)
+        report.extend(process_checks.review(path, linked, _chapter_prefix(path, conv), corpus))
         seen = process_checks.observations(path, linked, corpus)
         if seen:
             report.checked.append(
@@ -760,7 +778,7 @@ def _nodes(corpus: Corpus, report: Report) -> None:
         # Every id the diagram draws. `faults` holds a block to the namespaced ones and a drawn id to
         # all of them, so a misnumbered step is reported as misnumbered and not also as undrawn.
         found = node_format.faults(chapter, prefix, chapter.flow.step_ids())
-        report.problems += found
+        report.extend(found)
 
 
 

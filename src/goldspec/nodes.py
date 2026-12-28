@@ -35,6 +35,7 @@ from pathlib import Path
 from goldspec.diagram import Diagram
 from goldspec.dialect import Dialect
 from goldspec.document import Document, Section
+from goldspec.finding import Code, Finding
 
 
 #: The sections a node-format chapter carries, in the order they must appear. Two, and no more:
@@ -315,92 +316,92 @@ def faults(chapter: Chapter, prefix: str, in_flow: set) -> list:
         carried = carried[:-1]
     owed = SECTIONS
     if carried != owed:
-        found.append(f"{name}: sections are {list(carried)}, not {list(owed)} — a reader looking "
-                     "for the glossary should never have to hunt for it")
+        found.append(Finding(Code.CHAPTER_SECTIONS, f"{name}: sections are {list(carried)}, not {list(owed)} — a reader looking "
+                     "for the glossary should never have to hunt for it"))
 
     if not chapter.nodes:
-        found.append(f"{name}: a Nodes section that declares no nodes — a chapter states its steps, "
-                     "or nothing can be checked about them")
+        found.append(Finding(Code.CHAPTER_NO_NODES, f"{name}: a Nodes section that declares no nodes — a chapter states its steps, "
+                     "or nothing can be checked about them"))
 
     kinded_seen = set()
     for kinded in chapter.kinded:
         if not kinded.startswith(prefix):
-            found.append(f"{name}#{kinded} is stated for the whole flow and is not namespaced to "
-                         f"its chapter — expected {prefix}-<kind><n>")
+            found.append(Finding(Code.ID_FLOW_LEVEL_NOT_NAMESPACED, f"{name}#{kinded} is stated for the whole flow and is not namespaced to "
+                         f"its chapter — expected {prefix}-<kind><n>"))
         kinded_seen.add(kinded)
 
     seen, requirements_seen = set(), set()
     for node in chapter.nodes:
         if not node.id.startswith(prefix):
-            found.append(f"{name}#{node.id} is not namespaced to its chapter — expected "
+            found.append(Finding(Code.ID_NODE_NOT_NAMESPACED, f"{name}#{node.id} is not namespaced to its chapter — expected "
                          f"{prefix}-<n>, or the file name carries the wrong number for the step it "
-                         f"expands; a citation from another chapter must never be ambiguous")
+                         f"expands; a citation from another chapter must never be ambiguous"))
         if node.id in seen:
-            found.append(f"{name}#{node.id} is expanded more than once — a node says one thing, and "
-                         "an id carrying two is answered for by whichever is read first")
+            found.append(Finding(Code.NODE_EXPANDED_TWICE, f"{name}#{node.id} is expanded more than once — a node says one thing, and "
+                         "an id carrying two is answered for by whichever is read first"))
         seen.add(node.id)
 
         if not node.rows:
-            found.append(f"{name}#{node.id} states no information at all — a step that consumes "
-                         "nothing and produces nothing is scenery, not a step")
+            found.append(Finding(Code.NODE_NO_INFORMATION, f"{name}#{node.id} states no information at all — a step that consumes "
+                         "nothing and produces nothing is scenery, not a step"))
 
 
         for kinded in node.kinded:
             if not kinded.startswith(prefix):
-                found.append(f"{name}#{kinded} is not namespaced to its chapter")
+                found.append(Finding(Code.ID_KINDED_NOT_NAMESPACED, f"{name}#{kinded} is not namespaced to its chapter"))
             # Flow-level and node-level decisions share one number series per chapter, which is
             # only true if something holds them to it.
             if kinded in kinded_seen:
-                found.append(f"{name}#{kinded} is stated more than once — a subject says one "
+                found.append(Finding(Code.ID_KINDED_STATED_TWICE, f"{name}#{kinded} is stated more than once — a subject says one "
                              f"thing, and an id carrying two is answered for by whichever is "
-                             f"read first")
+                             f"read first"))
             kinded_seen.add(kinded)
 
         # The four headings, present and in order. A constraint is argued with by a different
         # reader depending on its kind, so a node that runs them together, drops one or reorders
         # them costs every later reader the same search.
         if node.sections and tuple(node.sections) != NODE_SECTIONS:
-            found.append(f"{name}#{node.id} states {list(node.sections)}, not "
+            found.append(Finding(Code.NODE_SECTIONS, f"{name}#{node.id} states {list(node.sections)}, not "
                          f"{list(NODE_SECTIONS)} — a reader looking for what constrains a step "
-                         f"should never have to hunt for it")
+                         f"should never have to hunt for it"))
 
         for line in node.unreadable:
-            found.append(f"{name}#{node.id} has a table row nothing can read — a row is "
+            found.append(Finding(Code.ROW_UNREADABLE, f"{name}#{node.id} has a table row nothing can read — a row is "
                          f"`| <id>-infN | In or Out | <description> | <required> | <provenance> |`, "
-                         f"and one written otherwise is dropped before every check sees it: {line}")
+                         f"and one written otherwise is dropped before every check sees it: {line}"))
 
         for row in node.rows:
             # The same rule a requirement is already held to. A row named `ch1-1-inf9` under node
             # `ch1-3` resolves to whichever a reader finds first, and only one of the two id
             # families was checked — with nothing saying which.
             if row.node_id != node.id:
-                found.append(f"{name}#{row.row_id} is stated under {node.id} and named for "
-                             f"{row.node_id} — a row is filed on the step that moves it")
+                found.append(Finding(Code.ROW_UNDER_THE_WRONG_NODE, f"{name}#{row.row_id} is stated under {node.id} and named for "
+                             f"{row.node_id} — a row is filed on the step that moves it"))
 
         for rid in node.malformed:
-            found.append(f"{name}#{rid} is written in a shape nothing reads — a requirement bullet "
+            found.append(Finding(Code.REQUIREMENT_UNREADABLE, f"{name}#{rid} is written in a shape nothing reads — a requirement bullet "
                          f"is `* {rid} - <what it requires>`, with a hyphen between the id and the "
-                         f"text. Written otherwise it parses as nothing, and no check holds it")
+                         f"text. Written otherwise it parses as nothing, and no check holds it"))
 
         for req in node.requirements:
             # A requirement belongs to the step it constrains, and says so in its id.
             if req.node_id != node.id:
-                found.append(f"{name}#{req.id} is stated under {node.id} and named for "
-                             f"{req.node_id} — a constraint is filed on the step it constrains")
+                found.append(Finding(Code.REQUIREMENT_UNDER_THE_WRONG_NODE, f"{name}#{req.id} is stated under {node.id} and named for "
+                             f"{req.node_id} — a constraint is filed on the step it constrains"))
             if req.id in requirements_seen:
-                found.append(f"{name}#{req.id} is stated more than once — an id carrying two "
-                             f"claims is answered for by whichever is read first")
+                found.append(Finding(Code.REQUIREMENT_STATED_TWICE, f"{name}#{req.id} is stated more than once — an id carrying two "
+                             f"claims is answered for by whichever is read first"))
             requirements_seen.add(req.id)
 
     # A node drawn and never expanded is the half that goes unnoticed: the diagram looks complete.
     for drawn in sorted({i for i in in_flow if i.startswith(prefix)} - seen):
-        found.append(f"{name}#{drawn} is drawn in the flow and has no node block — the diagram is "
-                     "the authority and the expansion is what a reader follows it into")
+        found.append(Finding(Code.FLOW_DRAWN_WITHOUT_A_NODE, f"{name}#{drawn} is drawn in the flow and has no node block — the diagram is "
+                     "the authority and the expansion is what a reader follows it into"))
     # Against every id the diagram draws, namespaced or not: a step drawn under the wrong number is
     # misnumbered, which the namespace fault already says, and is not missing from the flow.
     for expanded in sorted(seen - in_flow):
-        found.append(f"{name}#{expanded} has a node block and is not in the flow — a step nothing "
-                     "reaches cannot be performed")
+        found.append(Finding(Code.FLOW_NODE_NOT_DRAWN, f"{name}#{expanded} has a node block and is not in the flow — a step nothing "
+                     "reaches cannot be performed"))
 
 
     return found

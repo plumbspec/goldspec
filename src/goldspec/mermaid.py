@@ -21,6 +21,7 @@ from typing import Iterator, NamedTuple, Optional
 
 from goldspec.diagram import Diagram, Edge, Fault, Link, Node, Role
 from goldspec.document import Fence
+from goldspec.finding import Code
 
 #: Lines that carry names and dashes and draw nothing: a comment, a style, a heading, the front matter
 #: fence.
@@ -234,23 +235,23 @@ class Mermaid:
             bare = self._rendering.of_line(line)
             if bare:
                 found.append(Fault(at, f"a bare `{bare}` inside an unquoted label — quote the label or "
-                                       f"the whole diagram fails to render: {line.strip()[:70]}"))
+                                       f"the whole diagram fails to render: {line.strip()[:70]}", Code.DIAGRAM_BARE_DELIMITER))
             unread = self._arrows.unread(line)
             if unread:
                 found.append(Fault(at, f"the arrow `{unread}` is one this check does not read, so the "
                                        f"flow is worked out as if the line were not there — draw it "
-                                       f"with `-->`, `-.->`, `==>` or `<-->`: {line.strip()[:70]}"))
+                                       f"with `-->`, `-.->`, `==>` or `<-->`: {line.strip()[:70]}", Code.DIAGRAM_UNREAD_ARROW))
             declared = self._rendering.classdef(line)
             if declared:
                 defined.update(name for name in declared.group(1).split(",") if name)
                 if "color:" not in declared.group(2):
                     found.append(Fault(at, f"classDef {declared.group(1)} sets no `color:` — node text "
-                                           f"falls back to the reader's theme and vanishes on one of them"))
+                                           f"falls back to the reader's theme and vanishes on one of them", Code.DIAGRAM_CLASSDEF_WITHOUT_COLOUR))
             for name in self._rendering.classes_used(line):
                 used.setdefault(name, at)
         for name in sorted(set(used) - defined):
             found.append(Fault(used[name], f"`:::{name}` is used but no classDef defines it — the node "
-                                           f"renders unstyled and the mistake is invisible"))
+                                           f"renders unstyled and the mistake is invisible", Code.DIAGRAM_CLASS_UNDEFINED))
         return found
 
     def __eq__(self, other) -> bool:

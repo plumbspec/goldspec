@@ -9,6 +9,7 @@ fails the fault is in `goldspec.mermaid` and in no other module.
 import pytest
 
 from goldspec.document import Fence
+from goldspec.finding import Code
 from goldspec.mermaid import Mermaid
 
 NOTATION = Mermaid()
@@ -236,3 +237,17 @@ def test_reading_a_block_twice_gives_the_same_diagram_and_the_same_faults():
 
 def test_a_notation_is_the_one_notation_wherever_it_was_made():
     assert Mermaid() == Mermaid() and hash(Mermaid()) == hash(Mermaid()) and Mermaid.fence == "mermaid"
+
+
+# ---- the kind of each fault ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("source, code", [
+    ("    A[say (it)]", Code.DIAGRAM_BARE_DELIMITER),
+    ("    A --- B", Code.DIAGRAM_UNREAD_ARROW),
+    ("    classDef process fill:#fff", Code.DIAGRAM_CLASSDEF_WITHOUT_COLOUR),
+    ("    A[x]:::ghost", Code.DIAGRAM_CLASS_UNDEFINED),
+])
+def test_each_fault_the_notation_finds_carries_the_kind_it_is(source, code):
+    """A test of the gate asks what kind of fault it was, never which words said it."""
+    assert [f.code for f in faults(source)] == [code]

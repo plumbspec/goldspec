@@ -34,6 +34,16 @@ drawn at which depth) split each line on `-->` and kept only bare names. On
 those checks could not reach before, because the line that joined it was written one of those ways,
 is now reached, and a take the earlier steps do not supply is now named where it used to pass.
 
+**A fault is a kind and a sentence, for anyone using goldspec as a library.** `check_spec_directory`
+returns a `Report` whose `findings` are `Finding`s: a `goldspec.finding.Code` naming the kind of fault
+(`Code.FLOW_NO_START`, `Code.NODE_EXPANDED_TWICE`, 56 in all) and the sentence saying it for this spec.
+`report.problems` is still there and still the sentences in order, and what the command prints and
+exits with is unchanged, on every spec in this repository and on each of the 57 broken ones the tests
+keep. Two things differ. `report.problems` is now a copy, so appending to it changes nothing; add a
+fault with `report.add(Code.X, message)`. And `nodes.faults`, the `goldspec.review` checks and a
+notation's `Fault` now give a `Finding` (or carry a `code`) where they gave a string. A test or a
+caller that asks which kind of fault it was no longer breaks when a sentence is reworded.
+
 **What to change.** A flow drawn only with `-->`, `-.->` and `==>`, which is every flow in the method's
 own specifications and in `docs/`, changes nothing. A flow that used `---`, `~~~`, `o--o` or `x--x`
 now fails the gate on that line: redraw it with an arrow. A flow that used `<-->` gets a start and an
