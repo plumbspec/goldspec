@@ -10,40 +10,14 @@ from pathlib import Path
 
 from goldspec.corpus import Corpus
 from goldspec.finding import Code, Finding
+from goldspec.ids import Grammar
+from goldspec.vocabulary import Vocabulary
 
-#: A prohibition reads as a rule rather than an act. Paired with an empty Out it is the shape of a
-#: constraint filed as a step.
-_PROHIBITION = re.compile(r"\b(never|nothing else|and no|only ever|must not)\b", re.I)
+#: What an id looks like is `goldspec.ids`' to say.
+STANDARD = Grammar.standard()
 
-#: A spec that reports its own implementation status carries a second copy of what the board derives.
-_BUILD_STATUS = re.compile(
-    r"\b(unbuilt|specified and unbuilt|nothing implements|does not exist yet|is not built|"
-    r"no \w+ exists|not yet built|still to build)\b", re.I)
-
-#: A diagram that colours its nodes by whether they are built is reporting build status
-#: structurally rather than in a phrase, and no vocabulary list will catch it.
-_BUILD_ROLES = frozenset({"done", "todo", "built", "unbuilt", "gap", "pending"})
-
-#: Phrases that name whose run produced a figure.
-_OWNER = re.compile(
-    r"\bmeasured on (a|an|the|our|one)\b|\bthe evidence is (a|an|the|one)\b|"
-    # POSSESSIVE, AND OF SOMETHING A MEASUREMENT COMES OFF. `a customer` is the business domain
-    # of half the specs anybody will write — an ordering flow says it in its title and again in
-    # `a customer's intent` — while `a customer's suite` says whose run produced a number. Matching
-    # the noun, or the bare possessive, fired on the domain and taught a reader to stop reading it.
-    r"\b(a|an|one|another|the) (pilot|customer|client|adopter)'s (?:[\w,.~%-]+\s+){0,3}"
-    r"(suite|board|estate|repo|repository|run|project|codebase|corpus|tests?|install|build)\b"
-    r"|\bthe reference project\b", re.I)
-
-#: A figure: a measurement, not any digit. Two or more digits, or a decimal or thousands group, or
-#: a number carrying a unit — because a single bare digit is a chapter number, a version, an
-#: ordinal, and matching it made every numbered heading a candidate.
-_FIGURE = re.compile(
-    r"\b\d[\d,.]*\s*(%|x|\u00d7|ns|\u00b5s|ms|kB|MB|bytes|tests?|classes)\b"
-    r"|\b\d[\d,.]*[\d,.]\b")
-
-
-
+#: What the checks that listen for words listen for, when nobody says otherwise.
+ENGLISH = Vocabulary.english()
 
 
 def supplied(chapter, kinds: set = None) -> set:
@@ -149,31 +123,27 @@ def unconsumed(chapter, siblings=(), corpus=None) -> list[str]:
     return candidates
 
 
-def prohibitions(chapter) -> list[str]:
+def prohibitions(chapter, words: Vocabulary = ENGLISH) -> list[str]:
     """A node that produces nothing and reads as a rule is a constraint filed as a step."""
     return [Finding(Code.NODE_PRODUCES_NOTHING, f"{chapter.name}#{node.id} produces nothing and reads as a prohibition — a rule the "
             f"process obeys rather than an act somebody performs")
             for node in chapter.nodes
-            if not node.produces and _PROHIBITION.search(node.title)]
+            if not node.produces and words.prohibition.search(node.title)]
 
 
-def build_status(chapter) -> list[str]:
+def build_status(chapter, words: Vocabulary = ENGLISH) -> list[str]:
     """A spec states what is to be built. Whether it is built is the board's answer."""
     text, name = chapter.text, chapter.name
     found = [Finding(Code.PROSE_BUILD_STATUS, f"{name}: line {text[:m.start()].count(chr(10)) + 1} reports its own build status "
              f"({m.group(0)!r}) — the board derives that")
-             for m in _BUILD_STATUS.finditer(text)]
+             for m in words.build_status.finditer(text)]
     found += [Finding(Code.DIAGRAM_BUILD_STATUS_COLOUR, f"{name}: line {role.line} colours the diagram by build status (a `{role.name}` "
               f"class) — the board derives that")
-              for role in chapter.flow.roles if role.name.lower() in _BUILD_ROLES]
+              for role in chapter.flow.roles if role.name.lower() in words.build_roles]
     return found
 
 
-#: What a table of tests is headed by.
-_PROOF_COLUMN = re.compile(r"\b(?:test method|displayname|test name)\b", re.I)
-
-
-def carries_proof(chapter) -> list[str]:
+def carries_proof(chapter, words: Vocabulary = ENGLISH) -> list[str]:
     """A citation lives on the annotation, not in the chapter.
 
     Which test proves a subject, and to what depth, is derived by a run and reported on the board.
@@ -191,7 +161,7 @@ def carries_proof(chapter) -> list[str]:
     # A table keyed by the test that proves each row: any row of it, or its header.
     for table in document.tables():
         for line, cells in [(table.line, table.header)] + list(zip(table.row_lines, table.rows)):
-            if _PROOF_COLUMN.search(" ".join(str(cell) for cell in cells)):
+            if words.proof_column.search(" ".join(str(cell) for cell in cells)):
                 at.setdefault(line, document.lines(line, line))
     # A line pointing at the spec source.
     for paragraph in document.paragraphs():
@@ -202,32 +172,20 @@ def carries_proof(chapter) -> list[str]:
             for line, said in sorted(at.items())]
 
 
-def attribution(chapter) -> list[str]:
+def attribution(chapter, words: Vocabulary = ENGLISH) -> list[str]:
     """Flag a sentence carrying both a figure and the name of whose run produced it."""
     text, name = chapter.text, chapter.name
     found = []
     for sentence in re.split(r"(?<=[.!?])\s+", text):
-        owner = _OWNER.search(sentence)
-        if owner and _FIGURE.search(sentence):
+        owner = words.owner.search(sentence)
+        if owner and words.figure.search(sentence):
             line = text[:text.index(sentence)].count(chr(10)) + 1
             found.append(Finding(Code.PROSE_ATTRIBUTES_A_FIGURE, f"{name}: line {line} attributes a figure ({owner.group(0)!r}) — "
                          f"the measurement stands without an owner"))
     return found
 
 
-#: Words carrying no subject, dropped before comparing a row against a node title.
-_NOISE = frozenset("a an the of to in on for and or its it this that each every optionally".split())
-
-#: A row of an IPO table: id, one of Input/Process/Output, a description, required.
-
-
-def _content(phrase: str) -> tuple[str, set]:
-    """Return (leading word, content words) with ids and noise removed."""
-    words = [w for w in re.findall(r"[a-z]+", phrase.lower()) if w not in _NOISE]
-    return (words[0] if words else ""), set(words)
-
-
-def restates_a_step(chapter) -> list[str]:
+def restates_a_step(chapter, words: Vocabulary = ENGLISH) -> list[str]:
     """Flag a row that names a step this chapter already has as a node.
 
     Knows only that a row and a node title share a leading verb, or that the row's words are a
@@ -241,18 +199,18 @@ def restates_a_step(chapter) -> list[str]:
             # matching those would fire on every correct chapter and teach a reader to stop looking.
             if row.named:
                 continue
-            verb, words = _content(row.description)
+            verb, row_words = words.content(row.description)
             if not verb:
                 continue
             for node in chapter.nodes:
-                n_verb, n_words = _content(node.title)
+                n_verb, n_words = words.content(node.title)
                 # The subset rule needs TWO content words to mean anything. With one, the row
                 # *the customer* is a subset of the node *tell the customer* — so §4's own
                 # instruction to "write plain words where [the corpus defines no element]"
                 # produced a fault on any row whose noun appears in a node title. A check whose
                 # false positives are generated by the documentation teaches a reader to stop
                 # reading its output.
-                if verb == n_verb or (len(words) > 1 and words <= n_words):
+                if verb == n_verb or (len(row_words) > 1 and row_words <= n_words):
                     found.append(
                         Finding(Code.ROW_RESTATES_A_STEP, f"{name}#{row.row_id} names a step this chapter already has "
                         f"({node.id} \u00b7 {node.title}) \u2014 the row may be a layer below the "
@@ -291,20 +249,9 @@ def padded(chapter, prefix: str) -> list[str]:
     fail its own check.
     """
     name = chapter.name
-    import collections
-    series = collections.defaultdict(list)
-    #: every declared id, wherever declared: a heading, a bullet, a table row
-    #: a series restarts under each parent — dev07-1's rows and dev07-2's rows are two series —
-    #: so the key is (everything before the segment, the segment's sigil)
-    for ident in chapter.document.declared_ids(prefix):
-        segs = ident.split("-")
-        for i, seg in enumerate(segs):
-            scope = "-".join(segs[:i])
-            sm = re.fullmatch(r"([A-Za-z]+)(\d+)", seg)
-            if sm:
-                series[(scope, sm.group(1))].append(sm.group(2))
-            elif seg.isdigit():
-                series[(scope, "__node__")].append(seg)
+    #: every declared id, wherever declared: a heading, a bullet, a table row; a series restarts under each parent
+    #: — dev07-1's rows and dev07-2's rows are two series (`goldspec.ids`)
+    series = STANDARD.series(chapter.document.declared_ids(prefix))
     found = []
     for kind, seen in sorted(series.items()):
         if len(set(seen)) == 1:
@@ -468,7 +415,7 @@ def expands(drawn: str, chapter) -> bool:
     Its flow is named for it and nests under it with a hyphen — ``ch1-2`` into ``ch1-2-1``
     (`spe1-sr5`).
     """
-    return any(re.fullmatch(rf"{re.escape(drawn)}-[a-z]?\d+", n.id) for n in chapter.nodes)
+    return any(STANDARD.drills_into(drawn, n.id) for n in chapter.nodes)
 
 
 def review(path: Path, siblings=(), prefix: str | None = None, corpus=None) -> list[str]:
@@ -495,10 +442,11 @@ def review(path: Path, siblings=(), prefix: str | None = None, corpus=None) -> l
     if prefix is None:
         prefix = re.match(r'[a-z]+', Path(path).stem.replace('chapter-', 'ch')) \
                  .group(0) if Path(path).stem else 'ch'
-    return (build_status(chapter) + carries_proof(chapter)
-            + attribution(chapter) + stamped(chapter) + padded(chapter, prefix)
-            + chain(chapter) + provenance(chapter) + prohibitions(chapter)
-            + restates_a_step(chapter)
+    words = corpus.vocabulary
+    return (build_status(chapter, words) + carries_proof(chapter, words)
+            + attribution(chapter, words) + stamped(chapter) + padded(chapter, prefix)
+            + chain(chapter) + provenance(chapter) + prohibitions(chapter, words)
+            + restates_a_step(chapter, words)
             + (cross_flow(path, siblings, corpus) if siblings else []))
 
 

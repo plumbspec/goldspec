@@ -36,6 +36,7 @@ from goldspec.diagram import Diagram
 from goldspec.dialect import Dialect
 from goldspec.document import Document, Section
 from goldspec.finding import Code, Finding
+from goldspec.ids import Grammar
 
 
 #: The sections a node-format chapter carries, in the order they must appear. Two, and no more:
@@ -53,18 +54,14 @@ SECTIONS = ("Nodes", "Glossary")
 NODE_SECTIONS = ("Information", "User Requirements", "System Requirements",
                  "Non-Functional Requirements", "Unknowns")
 
-#: The id suffix each requirement kind carries. A row is `inf`, and it is parsed with the table.
-KINDS = {"User Requirements": "ur", "System Requirements": "sr",
-         "Non-Functional Requirements": "nfr", "Unknowns": "u"}
+#: The id suffix each requirement kind carries, by the section that holds it; held once in `goldspec.ids`. A row is
+#: `inf`, and it is parsed with the table.
+STANDARD = Grammar.standard()
+KINDS = {section: STANDARD.sigil_of(section) for section in STANDARD.sections}
 
 #: A trailing section a chapter may carry and a gate ignores. It says of itself that it is not part
 #: of the chapter, which is what makes ignoring it honest rather than lenient.
 WORKING_NOTES = "Working notes"
-
-#: A node opens a `###` block and carries its id first: `ch1-2 · check availability`. The id may have
-#: been set apart in the heading or not; the separator may be `·`, `—` or `-`.
-_NODE_HEADING = re.compile(r"^([A-Za-z]+\d[\w.\-]*\d|[A-Za-z]+\d)\s*[\u00b7\u2014-]?\s*(.*)$")
-
 
 def names_in(description: str) -> tuple:
     """What one Information row names.
@@ -276,9 +273,9 @@ def chapter_of(path: Path, text: str, document: Document, dialect: Dialect) -> C
         return None
     nodes = []
     for block in section.within(3):
-        found = _NODE_HEADING.match(str(block.heading.text))
+        found = STANDARD.node(str(block.heading.text))
         if found:
-            nodes.append(_node(document, block, found.group(1), found.group(2).strip()))
+            nodes.append(_node(document, block, found[0], found[1].strip()))
     # Everything above `## Nodes` — the title, the stamp, the story, the diagram, and any constraint
     # stated for the flow as a whole.
     flow_level = tuple(sorted({p.declared_id() for p in document.before(section).paragraphs()

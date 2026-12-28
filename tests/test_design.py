@@ -39,14 +39,20 @@ IMPLEMENTATIONS = ("mermaid.py", "markdown.py")
 JOINT = ("dialect.py",)
 #: The protocol layer an agent's tools are served through: a leaf, and the same text in plumb (`test_mcpwire`).
 WIRE = ("mcpwire.py",)
-NEW = CONTRACTS + IMPLEMENTATIONS + JOINT + WIRE
+#: The words the prose checks listen for: a leaf, so a vocabulary is made and held without a corpus.
+WORDS = ("vocabulary.py",)
+#: What an id looks like: a leaf, so a grammar is made and held without a corpus.
+SHAPE = ("ids.py",)
+NEW = CONTRACTS + IMPLEMENTATIONS + JOINT + WIRE + WORDS + SHAPE
 
 #: What each may import from this package. The standard library is not restricted.
 MAY_IMPORT = {
-    "document.py": set(),
+    "document.py": {"ids"},
+    "ids.py": set(),
     "finding.py": set(),
     "mcpwire.py": set(),
-    "diagram.py": {"document", "finding"},
+    "vocabulary.py": set(),
+    "diagram.py": {"document", "finding", "ids"},
     "markdown.py": {"document"},
     "mermaid.py": {"diagram", "document", "finding"},
     #: The one place the concrete pair is chosen — the composition root — so the one place that may

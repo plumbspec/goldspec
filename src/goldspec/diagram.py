@@ -16,12 +16,12 @@ How a node, an arrow or a role is written is the notation's and is written nowhe
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from typing import NamedTuple, Optional, Protocol
 
 from goldspec.document import Fence
 from goldspec.finding import Code
+from goldspec.ids import Grammar
 
 __all__ = ["KINDS", "Node", "Edge", "Role", "Link", "Fault", "Terminals", "Diagram", "Notation"]
 
@@ -34,8 +34,8 @@ KINDS = ("step", "subflow", "parameter")
 #: check should accept.
 _HANGS_OFF = frozenset({"unknown", "parameter"})
 
-#: A step is known by the id its label begins with: `ch1-2 check availability`.
-_STEP_ID = re.compile(r"^\s*([A-Za-z]+\d[\w.-]*)")
+#: A step is known by the id its label begins with (`goldspec.ids`).
+STANDARD = Grammar.standard()
 
 
 @dataclass(frozen=True)
@@ -52,10 +52,9 @@ class Node:
         if self.kind not in KINDS:
             raise ValueError(f"a node's kind is one of {KINDS}, not {self.kind!r}")
 
-    def step_id(self) -> str:
+    def step_id(self, grammar: Grammar = STANDARD) -> str:
         """The id this node's label opens with, or `""` — a parameter is not a step."""
-        found = None if self.kind == "parameter" else _STEP_ID.match(self.label)
-        return found.group(1) if found else ""
+        return "" if self.kind == "parameter" else grammar.step(self.label)
 
     def hangs_off_the_flow(self) -> bool:
         return self.kind == "parameter" or self.role in _HANGS_OFF

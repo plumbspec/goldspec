@@ -19,9 +19,10 @@ question, and five callers cannot come to five.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from typing import Optional, Protocol
+
+from goldspec.ids import Grammar
 
 __all__ = ["Text", "Heading", "Paragraph", "Quote", "Item", "Fence", "Table", "UnreadRow", "Blocks", "Section", "Document",
            "Requirement", "InformationRow", "Information", "Format"]
@@ -78,9 +79,8 @@ class Heading:
         return self.line
 
 
-#: What a decision or a parameter is called: `ch1-D1`, `spe1-1-P3`, `snd-U2`. The chapter number is
-#: optional, because a corpus that names its flows by sigil has prefixes like `hol` and `snd`.
-_DECLARED = re.compile(r"^[A-Za-z]+\d*(?:-\d+)*-[PUD]\d+$")
+#: What an id looks like is `goldspec.ids`' to say, and these read through it; a caller with another grammar hands it in.
+STANDARD = Grammar.standard()
 
 
 @dataclass(frozen=True)
@@ -105,7 +105,7 @@ class Paragraph:
     def strong(self) -> bool:
         return self.lead is not None
 
-    def declared_id(self) -> Optional[str]:
+    def declared_id(self, grammar: Grammar = STANDARD) -> Optional[str]:
         """The id of the decision or parameter this paragraph declares, or None.
 
         The run-in is what makes it a declaration. Matched anywhere in a paragraph this read every
@@ -114,7 +114,7 @@ class Paragraph:
         """
         if self.lead is None:
             return None
-        return next((name for name in self.lead.code if _DECLARED.match(name)), None)
+        return next((name for name in self.lead.code if grammar.declared(name)), None)
 
 
 @dataclass(frozen=True)
@@ -139,11 +139,6 @@ class Fence:
 
     def last(self) -> int:
         return self.end or self.line + 1 + len(self.source.split("\n"))
-
-
-_REQUIREMENT = re.compile(
-    r"^(?P<id>(?P<owner>[\w.-]+?)-(?P<kind>ur|sr|nfr|u)\d+)\s*[-\u2013\u2014]\s*(?P<text>.+)$")
-_SHAPED = re.compile(r"^([\w.-]+?-(?:ur|sr|nfr|u)\d+)", re.I)
 
 
 @dataclass(frozen=True)
@@ -175,25 +170,21 @@ class Item:
     def last(self) -> int:
         return self.end or self.line
 
-    def requirement(self) -> Optional[Requirement]:
+    def requirement(self, grammar: Grammar = STANDARD) -> Optional[Requirement]:
         """This entry as a requirement, or None where it is not written as one."""
-        found = _REQUIREMENT.match(self.text.as_written()) if self.marker == "*" else None
+        found = grammar.requirement(self.text.as_written()) if self.marker == "*" else None
         if not found:
             return None
-        return Requirement(found["owner"], found["id"], found["kind"], found["text"].strip(),
-                           self.line, self.last())
+        return Requirement(found.owner, found.id, found.kind, found.text.strip(), self.line, self.last())
 
-    def unread_requirement(self) -> Optional[str]:
+    def unread_requirement(self, grammar: Grammar = STANDARD) -> Optional[str]:
         """The id this entry opens with, where it looks like a requirement and `requirement()` is None.
 
         Written with a colon, or with another marker, it matches nothing, and a requirement nothing
         parsed is a requirement no check holds (`spe5-sr04`).
         """
-        shaped = _SHAPED.match(self.text.as_written())
-        return shaped.group(1) if shaped and self.requirement() is None else None
-
-
-_INFO_ID = re.compile(r"^(?P<id>(?P<owner>[\w.-]+?)-inf\d+)$")
+        shaped = grammar.shaped(self.text.as_written())
+        return shaped if shaped and self.requirement(grammar) is None else None
 
 
 def _direction(word: str) -> Optional[str]:
@@ -258,18 +249,18 @@ class Table:
     def _line_of(self, index: int) -> int:
         return self.row_lines[index] if index < len(self.row_lines) else self.line + 1 + index
 
-    def information(self) -> Information:
+    def information(self, grammar: Grammar = STANDARD) -> Information:
         """The rows of this table as `| id-infN | In or Out | description | required | provenance |`."""
         read, unread = [], []
         for index, cells in enumerate(self.rows):
             if len(cells) < 4:
                 continue
-            found = _INFO_ID.match(cells[0].plain.strip()) if len(cells) >= 5 else None
+            found = grammar.information(cells[0].plain.strip()) if len(cells) >= 5 else None
             direction = _direction(cells[1].plain) if len(cells) >= 5 else None
             if not found or direction is None:
                 unread.append(UnreadRow(cells, self._line_of(index)))
                 continue
-            read.append(InformationRow(found["owner"], found["id"], direction, cells[2],
+            read.append(InformationRow(found[1], found[0], direction, cells[2],
                                        cells[2].names(), cells[3].plain.strip(), cells[4].plain.strip()))
         return Information(tuple(read), tuple(unread))
 
@@ -310,11 +301,10 @@ class Blocks:
                 found += [(target, block.line) for target in block.text.links]
         return found
 
-    def declared_ids(self, prefix: str) -> list:
+    def declared_ids(self, prefix: str, grammar: Grammar = STANDARD) -> list:
         """Every id, starting with this prefix, that these blocks *declare*: a heading that opens with
         one, a list entry that does, a table row whose first cell is one. An id named in prose is a
         reference, and a chapter that discusses its own numbering would otherwise fail its own check."""
-        opens = re.compile(rf"^({re.escape(prefix)}[\w-]*\d)(?:\s|$)")
         found = []
         for block in self.blocks:
             if isinstance(block, Heading) and block.level == 3:
@@ -322,13 +312,13 @@ class Blocks:
             elif isinstance(block, Item) and block.marker == "*":
                 text = block.text.plain
             elif isinstance(block, Table):
-                found += [m.group(1) for row in block.rows if row
-                          and (m := re.match(rf"^({re.escape(prefix)}[\w-]*\d)$", row[0].plain.strip()))]
+                found += [ident for row in block.rows if row
+                          and (ident := grammar.row(prefix, row[0].plain))]
                 continue
             else:
                 continue
-            if (m := opens.match(text.strip())):
-                found.append(m.group(1))
+            if (ident := grammar.opening(prefix, text)):
+                found.append(ident)
         return found
 
     def title(self) -> str:
@@ -349,12 +339,12 @@ class Blocks:
         found = next((p for p in self.paragraphs() if p.lead is not None and p.lead.plain == label), None)
         return found.after_lead() if found else None
 
-    def requirements(self, prefix: Optional[str] = None) -> list:
-        read = (item.requirement() for item in self.items())
+    def requirements(self, prefix: Optional[str] = None, grammar: Grammar = STANDARD) -> list:
+        read = (item.requirement(grammar) for item in self.items())
         return [req for req in read if req and (prefix is None or req.owner == prefix)]
 
-    def unread_requirements(self) -> list:
-        return [ident for ident in (item.unread_requirement() for item in self.items()) if ident]
+    def unread_requirements(self, grammar: Grammar = STANDARD) -> list:
+        return [ident for ident in (item.unread_requirement(grammar) for item in self.items()) if ident]
 
 
 @dataclass(frozen=True)
@@ -387,8 +377,8 @@ class Section:
     def links(self) -> list:
         return Blocks(self.blocks).links()
 
-    def declared_ids(self, prefix: str) -> list:
-        return Blocks(self.blocks).declared_ids(prefix)
+    def declared_ids(self, prefix: str, grammar: Grammar = STANDARD) -> list:
+        return Blocks(self.blocks).declared_ids(prefix, grammar)
 
     def title(self) -> str:
         return Blocks(self.blocks).title()
@@ -403,11 +393,11 @@ class Section:
         """The first and last line this section says something on: its heading to its last block."""
         return self.heading.line, max(block.last() for block in self.blocks)
 
-    def requirements(self, prefix: Optional[str] = None) -> list:
-        return Blocks(self.blocks).requirements(prefix)
+    def requirements(self, prefix: Optional[str] = None, grammar: Grammar = STANDARD) -> list:
+        return Blocks(self.blocks).requirements(prefix, grammar)
 
-    def unread_requirements(self) -> list:
-        return Blocks(self.blocks).unread_requirements()
+    def unread_requirements(self, grammar: Grammar = STANDARD) -> list:
+        return Blocks(self.blocks).unread_requirements(grammar)
 
     def within(self, level: int) -> list:
         """The sections of this level inside this one, in the order they come."""
@@ -448,8 +438,8 @@ class Document:
     def links(self) -> list:
         return Blocks(self.blocks).links()
 
-    def declared_ids(self, prefix: str) -> list:
-        return Blocks(self.blocks).declared_ids(prefix)
+    def declared_ids(self, prefix: str, grammar: Grammar = STANDARD) -> list:
+        return Blocks(self.blocks).declared_ids(prefix, grammar)
 
     def title(self) -> str:
         return Blocks(self.blocks).title()
@@ -464,11 +454,11 @@ class Document:
         """The first and last line this section says something on: its heading to its last block."""
         return self.heading.line, max(block.last() for block in self.blocks)
 
-    def requirements(self, prefix: Optional[str] = None) -> list:
-        return Blocks(self.blocks).requirements(prefix)
+    def requirements(self, prefix: Optional[str] = None, grammar: Grammar = STANDARD) -> list:
+        return Blocks(self.blocks).requirements(prefix, grammar)
 
-    def unread_requirements(self) -> list:
-        return Blocks(self.blocks).unread_requirements()
+    def unread_requirements(self, grammar: Grammar = STANDARD) -> list:
+        return Blocks(self.blocks).unread_requirements(grammar)
 
     def labelled(self, label: str) -> Optional[str]:
         return Blocks(self.blocks).labelled(label)

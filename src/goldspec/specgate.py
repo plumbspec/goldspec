@@ -42,6 +42,10 @@ from goldspec.conventions import Conventions
 from goldspec.corpus import Corpus
 from goldspec.dialect import Dialect
 from goldspec.finding import Code, Finding
+from goldspec.ids import Grammar
+
+#: What an id looks like is `goldspec.ids`' to say.
+STANDARD = Grammar.standard()
 
 #: What a clean spec nothing cites ends with (`spe5-ur11`): one command, teaching no method.
 NEXT_AFTER_CLEAN = ("write tests that cite this spec's ids, then prove them with: plumb board")
@@ -165,25 +169,22 @@ def _chapter_prefix(md: Path, conv: Conventions) -> str:
         #
         # A file is named for its ids' prefix (`spe1-sr6`), so each number is taken as written:
         # `chapter-1.09-…` holds `ch1-09`.
-        found = re.match(rf"{re.escape(stem)}-(\d+)((?:\.\d+)*)", md.name)
+        found = STANDARD.numbered_chapter(conv.namespace, stem, md.name)
         if found:
-            major, rest = found.groups()
-            return f"{conv.namespace}{major}" + "".join(f"-{n}" for n in rest.split(".")[1:])
+            return found
     # The sigil the project declared, taken off the front of the filename with whatever number
     # follows it: `dev07-6-append-...` -> `dev07-6`, `ado-bring-...` -> `ado`. Read against the
     # declared namespace rather than off the first word, because a flow may be named for its reader
     # rather than its sigil — `developer-day.md` carries `dev00`..`dev11`, and taking the first
     # word gave `developer`, under which every id in the file is not namespaced to its own chapter.
-    named = re.match(rf"(?:{conv.namespace})(?:\d+(?:-\d+)*)?", md.name)
-    return named.group(0) if named else conv.namespace
+    return STANDARD.chapter_prefix(conv.namespace, md.name) or conv.namespace
 
 
 def named_id_pattern(conv: Conventions) -> "re.Pattern":
     """What a chapter's prose names as an id of this spec (`spe5-ur09`), and what `goldspec show`
     reads to say where an id is named (`spe6-3-1-sr8`): one rule, so the gate and the answer cannot
     disagree about what names what."""
-    return re.compile(rf"(?<![\w/.#-])(?:{conv.namespace})(?:\d+(?:-[A-Za-z]*\d+)*|(?:-[A-Za-z]*\d+)+)"
-                      rf"(?![\w-])")
+    return STANDARD.named(conv.namespace)
 
 
 def _named_anywhere(corpus: Corpus) -> set:
@@ -276,7 +277,7 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
     # the spec against something authored independently of it. Scoped to this spec's namespace,
     # because a repository may carry several (`ch2-15`) and a citation into another one is not
     # this spec's to answer for.
-    ours = re.compile(rf"{conv.namespace}\d")
+    ours = STANDARD.within(conv.namespace)
     cited: frozenset[str] | None = None
     if cited_from is None:
         report.checked.append("citations not checked — no project given")
@@ -435,12 +436,6 @@ def _where_drawn(corpus: Corpus) -> dict[tuple[str, str], int]:
     return found
 
 
-def _in_step_order(name: str) -> list:
-    """A file name as its numbers read: `dev07-10-…` after `dev07-9-…`, as the steps run."""
-    return [(0, int(part), "") if part.isdigit() else (1, 0, part)
-            for part in re.findall(r"\d+|\D+", name)]
-
-
 def reading_order(spec: Path, conv: Conventions, corpus: Corpus | None = None) -> tuple[list, list, str]:
     """The chapters in the order to read them (`spe1-1-ur2`, `spe1-1-sr1`).
 
@@ -459,7 +454,7 @@ def reading_order(spec: Path, conv: Conventions, corpus: Corpus | None = None) -
     start = conv.main_flow
     if start not in enters:
         entered = set().union(*enters.values())
-        roots = sorted(set(enters) - entered, key=_in_step_order) or sorted(enters, key=_in_step_order)
+        roots = sorted(set(enters) - entered, key=STANDARD.in_step_order) or sorted(enters, key=STANDARD.in_step_order)
         start = max(roots, key=lambda name: (len(_below(name, enters)), -roots.index(name)))
         note = (f"no main_flow is named, so this starts from {start}, which reaches the most "
                 f"chapters; name it with main_flow = \"{start}\" under [conventions] in "
@@ -471,7 +466,7 @@ def reading_order(spec: Path, conv: Conventions, corpus: Corpus | None = None) -
     distance, frontier = {start: 0}, [start]
     while frontier:
         nearer = []
-        for name in sorted(frontier, key=_in_step_order):
+        for name in sorted(frontier, key=STANDARD.in_step_order):
             for child in enters[name]:
                 if child not in distance:
                     distance[child] = distance[name] + 1
@@ -482,7 +477,7 @@ def reading_order(spec: Path, conv: Conventions, corpus: Corpus | None = None) -
         if child == start:
             continue
         parents = [p for p in distance if child in enters[p] and distance[p] < distance[child]]
-        parent = min(parents, key=lambda p: (child not in drawn[p], distance[p], _in_step_order(p)))
+        parent = min(parents, key=lambda p: (child not in drawn[p], distance[p], STANDARD.in_step_order(p)))
         children[parent].append(child)
 
     # Siblings in the order the parent's flow reaches the steps they expand; a chapter the parent
@@ -493,11 +488,11 @@ def reading_order(spec: Path, conv: Conventions, corpus: Corpus | None = None) -
     def visit(name: str, depth: int) -> None:
         rows.append((depth, name))
         for child in sorted(children[name], key=lambda c: (
-                drawn_at.get((name, c), float("inf")), _in_step_order(c))):
+                drawn_at.get((name, c), float("inf")), STANDARD.in_step_order(c))):
             visit(child, depth + 1)
 
     visit(start, 0)
-    return rows, sorted(set(enters) - set(distance), key=_in_step_order), note
+    return rows, sorted(set(enters) - set(distance), key=STANDARD.in_step_order), note
 
 
 def chapter_title(path: Path, dialect=None, corpus: Corpus | None = None) -> str:

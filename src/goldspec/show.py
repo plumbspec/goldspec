@@ -19,6 +19,7 @@ from pathlib import Path
 from goldspec import nodes
 from goldspec.conventions import Conventions
 from goldspec.corpus import Corpus
+from goldspec.ids import Grammar
 from goldspec.specgate import named_id_pattern, reading_order, render_reading_order
 
 #: What a part is held to, in bytes (`spe6-3-1-sr3`). Bytes because that is all this can count; what
@@ -28,14 +29,12 @@ LIMIT = 4000
 #: A requirement longer than this is cut to it when a step is otherwise too large.
 CUT = 100
 
-SECTIONS = (("ur", "User Requirements"), ("sr", "System Requirements"),
-            ("nfr", "Non-Functional Requirements"), ("u", "Unknowns"))
-KIND = {"ur": "user requirement", "sr": "system requirement", "nfr": "non-functional requirement",
-        "u": "unknown"}
+GRAMMAR = Grammar.standard()
+SECTIONS = tuple((sigil, GRAMMAR.sections[i]) for i, sigil in enumerate(GRAMMAR.sigils))
+KIND = {sigil: GRAMMAR.label(sigil) for sigil in GRAMMAR.sigils}
 
 #: What introduces the date a chapter was last updated.
 STAMP = "Last updated"
-KINDED = {"P": "parameter", "D": "decision", "U": "unknown"}
 
 
 class NothingNamed(Exception):
@@ -216,7 +215,7 @@ def _kinded_part(corpus: _Lookup, chapter: nodes.Chapter, ident: str) -> str:
     where = (f"the whole flow of {chapter.path.name}" if owner == chapter.path.stem
              else f"step {owner} · {chapter.node(owner).title}")
     own = tuple((chapter.path, n) for n in range(start, end + 1))
-    kind = KINDED[ident.rsplit("-", 1)[1][0]]
+    kind = GRAMMAR.declared_kind(ident)
     return "\n".join([
         f"{ident} · {kind} of {where}", _header(chapter, start, end), "", text, "",
         _named_in(corpus, ident, own), "",

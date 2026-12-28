@@ -33,6 +33,7 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 from goldspec.dialect import Dialect
+from goldspec.vocabulary import Vocabulary
 
 #: The prefix every story id carries — ``ch`` here, ``REQ`` or ``op`` elsewhere.
 NAMESPACE = "ch"
@@ -118,6 +119,10 @@ class Conventions:
     #: a caller with another hands it in (`check_spec_directory(..., dialect=)`).
     dialect: Dialect = field(default_factory=Dialect.default, compare=False, repr=False,
                              metadata={"settable": False})
+    #: The words the prose checks listen for (`goldspec.vocabulary`). Held like the dialect and for the same reason: a
+    #: corpus is read in English until a project says its words are another, and one that does hands it in.
+    vocabulary: Vocabulary = field(default_factory=Vocabulary.english, compare=False, repr=False,
+                                   metadata={"settable": False})
 
 
 def find_config(spec: Path) -> Path | None:

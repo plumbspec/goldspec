@@ -25,6 +25,7 @@ from pathlib import Path
 from goldspec import nodes
 from goldspec.conventions import Conventions, conventions_for
 from goldspec.dialect import Dialect
+from goldspec.vocabulary import Vocabulary
 from goldspec.document import Document
 
 
@@ -62,15 +63,19 @@ class Corpus:
         self._siblings: dict = {}
 
     @classmethod
-    def loose(cls, dialect: Dialect | None = None, disk=None) -> "Corpus":
+    def loose(cls, dialect: Dialect | None = None, disk=None, vocabulary: Vocabulary | None = None) -> "Corpus":
         """A corpus of no directory: it lists nothing and reads whatever path it is asked for. For a
         caller that has a chapter's path and its siblings' and no spec directory around them."""
-        conv = Conventions(dialect=dialect) if dialect is not None else Conventions()
-        return cls(Path("."), conv, disk)
+        held = {name: value for name, value in (("dialect", dialect), ("vocabulary", vocabulary)) if value is not None}
+        return cls(Path("."), Conventions(**held), disk)
 
     @property
     def dialect(self) -> Dialect:
         return self.conv.dialect
+
+    @property
+    def vocabulary(self) -> Vocabulary:
+        return self.conv.vocabulary
 
     def files(self) -> list:
         """The flows of this spec: what its conventions say they are called, where they say they are."""
@@ -103,7 +108,7 @@ class Corpus:
         It shares this corpus's disk and its sources and chapters, so a file both reach is read once."""
         key = _key(other)
         if key not in self._siblings:
-            theirs = Corpus(Path(other), replace(conventions_for(Path(other)), dialect=self.dialect), self._disk)
+            theirs = Corpus(Path(other), replace(conventions_for(Path(other)), dialect=self.dialect, vocabulary=self.vocabulary), self._disk)
             theirs._sources, theirs._chapters = self._sources, self._chapters
             self._siblings[key] = theirs
         return self._siblings[key]
