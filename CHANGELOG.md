@@ -44,6 +44,14 @@ fault with `report.add(Code.X, message)`. And `nodes.faults`, the `goldspec.revi
 notation's `Fault` now give a `Finding` (or carry a `code`) where they gave a string. A test or a
 caller that asks which kind of fault it was no longer breaks when a sentence is reworded.
 
+**The agent's tools no longer run the command.** `goldspec --mcp`'s `gates`, `show` and `chapters`
+tools used to hand their arguments to `goldspec` as a command line and read the answer back off its
+output and exit code. A spec is now found and read by `goldspec.project.Project`, which both the
+command and the tools ask, and each prints or returns what it is given. What the command prints and
+exits with is unchanged, and so is what the tools return, with one difference: naming a directory that
+is not there is now `no spec directory at X`, where it also carried the command's own
+`goldspec: error:` prefix and its hint about the command.
+
 **What to change.** A flow drawn only with `-->`, `-.->` and `==>`, which is every flow in the method's
 own specifications and in `docs/`, changes nothing. A flow that used `---`, `~~~`, `o--o` or `x--x`
 now fails the gate on that line: redraw it with an arrow. A flow that used `<-->` gets a start and an

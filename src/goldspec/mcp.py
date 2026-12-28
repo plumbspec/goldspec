@@ -27,7 +27,6 @@ text plumb serves its board with; the two products share no code, so each carrie
 
 from __future__ import annotations
 
-import contextlib
 import io
 import json
 import os
@@ -328,62 +327,76 @@ def stdio(tools: list[Tool], **identity) -> int:
 # goldspec's own tool
 
 
-def _run_cli(argv: list[str]) -> tuple[int, str, str]:
-    """``goldspec`` itself, in this process, with what it prints to each stream kept apart."""
-    from goldspec import cli
+def _project(arguments: dict, **how):
+    """The project a call is about: the one named by ``spec``, or the one this process stands in."""
+    from goldspec.project import Project
 
-    printed, said = io.StringIO(), io.StringIO()
-    with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(said):
-        try:
-            code = cli.main(argv)
-        except SystemExit as leaving:
-            code = leaving.code if isinstance(leaving.code, int) else 2
-    return code, printed.getvalue(), said.getvalue()
+    return Project.locate(arguments.get("spec"), **how)
+
+
+def _cannot(arguments: dict, why: Exception) -> str:
+    """Why a project could not be found, as a sentence an agent can act on."""
+    from goldspec.conventions import CONFIG_NAME
+    from goldspec.project import NoSpecFound
+
+    if isinstance(why, NoSpecFound):
+        return (f"no {CONFIG_NAME} in {why.here} or {why.beneath}, and no spec directory there")
+    return str(why)
 
 
 def _holds_spec(folder: Path) -> bool:
     """Whether the command, run in ``folder``, would find a spec there (`spe5-sr14`)."""
-    from goldspec.conventions import locate_spec
+    from goldspec.project import Project
 
-    return (folder / "spec").is_dir() or locate_spec(folder) is not None
+    return Project.holds(folder)
 
 
 def _gates(arguments: dict) -> tuple[str, bool]:
-    argv = [arguments["spec"]] if "spec" in arguments else []
-    for sibling in arguments.get("siblings", []):
-        argv += ["--sibling", sibling]
-    code, printed, said = _run_cli(argv)
-    if code not in (0, 1):
-        # Refused before any gate ran: what the command would have said, said here.
-        last = said.strip().splitlines()[-1:] or ["the command exited without a word"]
+    from goldspec.conventions import ConfigError
+    from goldspec.project import NoSpecFound, SpecNotThere
+
+    try:
+        project = _project(arguments, siblings=arguments.get("siblings", []))
+    except (NoSpecFound, SpecNotThere, ConfigError) as cannot:
         named = arguments.get("spec", "this project's spec")
-        return f"goldspec could not check {named}: {last[0]}", True
-    read = "\n".join(line for line in said.splitlines() if line.strip())
-    return f"{printed.rstrip()}\n\nWhat the run read, and saw:\n{read}", False
+        return f"goldspec could not check {named}: {_cannot(arguments, cannot)}", True
+    checked = project.check()
+    read = "\n".join(f"goldspec: {note}" for note in checked.notes() if note.strip())
+    return "\n".join(checked.lines()) + f"\n\nWhat the run read, and saw:\n{read}", False
 
 
 def _show(arguments: dict) -> tuple[str, bool]:
+    from goldspec.conventions import ConfigError
+    from goldspec.project import NoSpecFound, SpecNotThere
+    from goldspec.show import nothing_named
+
     asked = [arguments["id"]] if arguments.get("id") else []
-    argv = ["show", *asked, *arguments.get("ids", [])]
-    if "spec" in arguments:
-        argv += ["--spec", arguments["spec"]]
-    code, printed, said = _run_cli(argv)
-    if code == 0 or (code == 1 and printed.strip()):
-        # Several ids and one named nothing: the others were answered, and the one that was not is
-        # said in its place, so what was found is a result and not an error.
-        return printed.rstrip(), False
-    last = said.strip().splitlines()[-1:] or ["the command exited without a word"]
-    return last[0], True
+    ids = [*asked, *arguments.get("ids", [])]
+    try:
+        project = _project(arguments, typed=False)
+    except (NoSpecFound, SpecNotThere, ConfigError) as cannot:
+        return _cannot(arguments, cannot), True
+    shown = project.show(ids)
+    if shown.text:
+        # Several ids and one named nothing: the others were answered, and the one that was not is said
+        # in its place, so what was found is a result and not an error.
+        return shown.text.rstrip(), False
+    if shown.missing:
+        return f"goldspec: {nothing_named(shown.missing[0])}", True
+    return "", False
 
 
 def _chapters(arguments: dict) -> tuple[str, bool]:
-    named = [arguments["spec"]] if "spec" in arguments else []
-    code, printed, said = _run_cli([*named, "--tree"])
-    if code != 0:
-        last = said.strip().splitlines()[-1:] or ["the command exited without a word"]
-        how = "" if named else " Call again with `spec` naming the directory."
-        return f"goldspec could not read {arguments.get('spec', 'this project')}: {last[0]}{how}", True
-    return printed.rstrip(), False
+    from goldspec.conventions import ConfigError
+    from goldspec.project import NoSpecFound, SpecNotThere
+
+    try:
+        # As `goldspec --tree` does: only a check falls back to a `spec/` holding no conventions file.
+        project = _project(arguments, guess=False)
+    except (NoSpecFound, SpecNotThere, ConfigError) as cannot:
+        how = "" if "spec" in arguments else " Call again with `spec` naming the directory."
+        return f"goldspec could not read {arguments.get('spec', 'this project')}: {_cannot(arguments, cannot)}{how}", True
+    return project.tree().rstrip(), False
 
 
 TOOLS = [
