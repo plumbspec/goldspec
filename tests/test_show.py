@@ -402,8 +402,8 @@ def test_several_ids_read_the_spec_once(tmp_path, capsys, monkeypatch):
     from goldspec import show as module
 
     built = []
-    real = module._Corpus
-    monkeypatch.setattr(module, "_Corpus", lambda *a: built.append(1) or real(*a))
+    real = module.Corpus
+    monkeypatch.setattr(module, "Corpus", lambda *a: built.append(1) or real(*a))
     _show(capsys, _corpus(tmp_path), "ord1", "ord2", "ord3", "ord1-ur1", "ord-P1")
     assert len(built) == 1
 

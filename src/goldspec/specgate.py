@@ -38,6 +38,7 @@ from pathlib import Path
 # bare constants: `"ch"` was typed in two files. That is the second home this method exists to
 # remove, at the smallest possible scale and inside its own tool.
 from goldspec.conventions import Conventions
+from goldspec.corpus import Corpus
 from goldspec.dialect import Dialect
 
 #: What a clean spec nothing cites ends with (`spe5-ur11`): one command, teaching no method.
@@ -62,7 +63,12 @@ class Report:
 
 # ---- the spec-directory tier ------------------------------------------------------------------
 
-def declared_in_spec(spec: Path, conv: Conventions) -> list[str]:
+def _corpus(spec: Path, conv: Conventions, corpus: Corpus | None) -> Corpus:
+    """The corpus handed in, or one made of this directory: a caller with none is read as before."""
+    return corpus if corpus is not None else Corpus(spec, conv)
+
+
+def declared_in_spec(spec: Path, conv: Conventions, corpus: Corpus | None = None) -> list[str]:
     """Every subject the spec declares, in flow order — **its row in a trace table**.
 
     The row *is* the declaration. It always held the id and the one line saying what the subject
@@ -81,11 +87,8 @@ def declared_in_spec(spec: Path, conv: Conventions) -> list[str]:
     the node's own expansion rather than a second list beside it. So a chapter with a `## Nodes`
     section declares its subjects there, and one without declares them in its trace table.
     """
-    from goldspec import nodes as node_format
-
     found = []
-    for md in _flow_files(spec, conv):
-        chapter = node_format.read(md, conv.dialect)
+    for chapter in _corpus(spec, conv, corpus).chapters().values():
         if chapter is not None:
             found += [node.id for node in chapter.nodes]
             # The KINDED subjects too — `chN-D1`, `chN-P1` and the rest that `nodes.py` already
@@ -120,8 +123,8 @@ def flow_link(conv: Conventions, name: str) -> str:
     return name if inner in ("", ".") else f"{inner}/{name}"
 
 
-def _flow_files(spec: Path, conv: Conventions) -> list[Path]:
-    return sorted((spec / conv.flow_dir).glob(conv.flow_glob))
+def _flow_files(spec: Path, conv: Conventions, corpus: Corpus | None = None) -> list[Path]:
+    return _corpus(spec, conv, corpus).files()
 
 
 def _chapter_prefix(md: Path, conv: Conventions) -> str:
@@ -165,13 +168,11 @@ def named_id_pattern(conv: Conventions) -> "re.Pattern":
                       rf"(?![\w-])")
 
 
-def _named_anywhere(spec: Path, conv: Conventions) -> set:
+def _named_anywhere(corpus: Corpus) -> set:
     """Every id a spec declares that prose may name: its subjects, and the requirements and
     Information rows stated under its steps."""
-    from goldspec import nodes as node_format
-    named = set(declared_in_spec(spec, conv))
-    for md in _flow_files(spec, conv):
-        chapter = node_format.read(md, conv.dialect)
+    named = set(declared_in_spec(corpus.spec, corpus.conv, corpus))
+    for chapter in corpus.chapters().values():
         for node in (chapter.nodes if chapter else ()):
             named |= {r.id for r in node.requirements} | {row.row_id for row in node.rows}
     return named
@@ -195,6 +196,7 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
     # the same gates, and the one that is asked is the one passed.
     if dialect is not None:
         conv = dataclasses.replace(conv, dialect=dialect)
+    corpus = Corpus(spec, conv)
     report = Report()
     # WHAT THIS RUN JUDGED BY, first, before any verdict about the spec.
     #
@@ -208,7 +210,7 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
         f"conventions: ids namespaced {conv.namespace!r}, flows in {flow_link(conv, conv.flow_glob)}"
         + (f", main flow {conv.main_flow}" if conv.main_flow else ""))
 
-    subjects = declared_in_spec(spec, conv)
+    subjects = declared_in_spec(spec, conv, corpus)
     report.checked.append(f"{len(subjects)} subject(s) declared in {spec.name}/")
 
     # A read that yielded nothing is a failure, never a pass. A gate cannot be used to
@@ -221,7 +223,7 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
         # beside a count of seven says *your glob is wrong* in a way no amount of prose does, and
         # it is the difference between reading this as a verdict on the corpus and reading it as a
         # verdict on the strings the gate was handed.
-        matched = len(_flow_files(spec, conv))
+        matched = len(corpus.files())
         present = len(list((spec / conv.flow_dir).glob("*.md"))) if (spec / conv.flow_dir).is_dir() \
             else 0
         from goldspec.conventions import FORMER_FLOW_DIR
@@ -274,10 +276,8 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
         # What a test cannot cite, by owner: a requirement or a row is a constraint *on* a step,
         # and the step is what a test proves. Said as that, not as "declared nowhere" — the id was
         # plainly written down, and telling a reader it was not sends them looking for a typo.
-        from goldspec import nodes as node_format
         owned = {}
-        for md in _flow_files(spec, conv):
-            chapter = node_format.read(md, conv.dialect)
+        for chapter in corpus.chapters().values():
             for node in (chapter.nodes if chapter else ()):
                 owned.update({r.id: (node.id, "a requirement") for r in node.requirements
                               if r.kind != "u"})
@@ -298,16 +298,16 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
     # method prescribes, so it is the one that certainly means a chapter of this spec. *Chapter 4*
     # in words may mean a book's. A requirement or a row may be named in prose though a test may
     # not cite one, and a sibling may declare ids in this namespace (`spe6-2-2`), so both count.
-    known = _named_anywhere(spec, conv)
+    known = _named_anywhere(corpus)
     for other in conv.siblings:
-        from goldspec.conventions import ConfigError, conventions_for
+        from goldspec.conventions import ConfigError
         try:
-            known |= _named_anywhere(Path(other), conventions_for(Path(other)))
+            known |= _named_anywhere(corpus.sibling(Path(other)))
         except ConfigError:
             pass  # named as a fault where the siblings are read for elements, below
     an_id = named_id_pattern(conv)
-    for md in _flow_files(spec, conv):
-        for named in sorted(dict.fromkeys(m.group(0) for m in an_id.finditer(md.read_text()))):
+    for md in corpus.files():
+        for named in sorted(dict.fromkeys(m.group(0) for m in an_id.finditer(corpus.source(md).text))):
             if named not in known:
                 report.problems.append(
                     f"{named} is named in {md.name} and declared nowhere in {spec.name}/ — a "
@@ -323,8 +323,8 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
     # construction, so counting one as an ending would let a flow satisfy this by carrying an
     # unanswered question — the opposite of what the check is for.
     notation = conv.dialect.notation
-    for md in _flow_files(spec, conv):
-        for block in conv.dialect.read(md.read_text()).fences(notation.fence):
+    for md in corpus.files():
+        for block in corpus.source(md).document.fences(notation.fence):
             starts, ends = notation.read(block).terminals()
             if not starts:
                 report.problems.append(
@@ -335,23 +335,23 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
                     f"{md.name}: the flow has no end — every node points at another, so nothing "
                     "says what it arrives at (spe6-1-4)")
 
-    rendering = [render(md.name, fault) for md in sorted(_flow_files(spec, conv))
-                 for fault in conv.dialect.render_faults(conv.dialect.read(md.read_text()))]
+    rendering = [render(md.name, fault) for md in corpus.files()
+                 for fault in conv.dialect.render_faults(corpus.source(md).document)]
     report.problems += rendering
-    report.checked.append(f"{len(_flow_files(spec, conv))} process flow(s) render")
-    _nodes(spec, conv, report)
-    _review(spec, conv, report)
-    _reached(spec, conv, report)
-    _readme(spec, conv, report)
-    _cases(spec, conv, report)
-    _dangling(spec, conv, report)
+    report.checked.append(f"{len(corpus.files())} process flow(s) render")
+    _nodes(corpus, report)
+    _review(corpus, report)
+    _reached(corpus, report)
+    _readme(corpus, report)
+    _cases(corpus, report)
+    _dangling(corpus, report)
     # `spe5-ur11`: only a spec that reads clean, and only where plumb said nothing here is cited.
     if report.ok and cited is not None and not any(ours.match(one) for one in cited):
         report.next_step = NEXT_AFTER_CLEAN
     return report
 
 
-def _dangling(spec: Path, conv: Conventions, report: Report) -> None:
+def _dangling(corpus: Corpus, report: Report) -> None:
     """A link to a flow file the corpus does not have (`spe5-ur07`).
 
     Named because a link is how a hand-off is reached: one pointing at a chapter nobody wrote, or
@@ -359,29 +359,27 @@ def _dangling(spec: Path, conv: Conventions, report: Report) -> None:
     """
     from fnmatch import fnmatch
 
-    flows = {p.name for p in _flow_files(spec, conv)}
-    for path in _flow_files(spec, conv):
-        text = path.read_text(encoding="utf-8")
-        for name in sorted(_flow_links(conv.dialect.read(text))):
+    spec, conv = corpus.spec, corpus.conv
+    flows = {p.name for p in corpus.files()}
+    for path in corpus.files():
+        for name in sorted(_flow_links(corpus.source(path).document)):
             if fnmatch(name, conv.flow_glob) and name not in flows:
                 report.problems.append(
                     f"{path.name} links {name}, which is not a flow in {flows_shown(spec, conv)} "
                     f"— write that chapter, or correct the link")
 
 
-def _enters(spec: Path, conv: Conventions, drawn_only: bool = False) -> dict[str, set[str]]:
+def _enters(corpus: Corpus, drawn_only: bool = False) -> dict[str, set[str]]:
     """Each flow, and the flows it enters — drawn as one of its sub-flows, or linked from it.
     ``drawn_only`` leaves the links out: what remains is which chapter expands which step."""
-    from goldspec import nodes as node_format
     from goldspec.review import expands
 
-    flows = {p.name: p for p in _flow_files(spec, conv)}
-    chapters = {name: node_format.read(path, conv.dialect) for name, path in flows.items()}
+    flows = {p.name: p for p in corpus.files()}
+    chapters = corpus.chapters()
     enters = {}
     for name, path in flows.items():
-        text = path.read_text(encoding="utf-8")
         entered = set() if drawn_only else {
-            n for n in _flow_links(conv.dialect.read(text)) if n in flows}
+            n for n in _flow_links(corpus.source(path).document) if n in flows}
         chapter = chapters[name]
         for drawn in (chapter.flow.subflow_ids() if chapter else ()):
             entered |= {n for n, c in chapters.items() if c and n != name and expands(drawn, c)}
@@ -400,14 +398,13 @@ def _below(start: str, enters: dict[str, set[str]]) -> set[str]:
     return reached
 
 
-def _where_drawn(spec: Path, conv: Conventions) -> dict[tuple[str, str], int]:
+def _where_drawn(corpus: Corpus) -> dict[tuple[str, str], int]:
     """How far into its parent's flow each drill-down's step is drawn: ``(parent, child) -> steps
     from the start``. The order a reader meets the steps in, which ids need not follow — a step
     added later takes the next free number wherever in the flow it is drawn."""
-    from goldspec import nodes as node_format
     from goldspec.review import expands
 
-    flows = {p.name: node_format.read(p, conv.dialect) for p in _flow_files(spec, conv)}
+    flows = corpus.chapters()
     found = {}
     for parent, chapter in flows.items():
         if not chapter or not chapter.flow.subflow_ids():
@@ -426,7 +423,7 @@ def _in_step_order(name: str) -> list:
             for part in re.findall(r"\d+|\D+", name)]
 
 
-def reading_order(spec: Path, conv: Conventions) -> tuple[list, list, str]:
+def reading_order(spec: Path, conv: Conventions, corpus: Corpus | None = None) -> tuple[list, list, str]:
     """The chapters in the order to read them (`spe1-1-ur2`, `spe1-1-sr1`).
 
     ``(rows, unreached, note)``: ``rows`` is ``(depth, file)`` from the main flow down, each
@@ -436,7 +433,8 @@ def reading_order(spec: Path, conv: Conventions) -> tuple[list, list, str]:
     ``unreached`` is every chapter nothing reaches from the start. ``note`` says where the start
     came from when the corpus did not name it, and is empty when it did.
     """
-    enters = _enters(spec, conv)
+    corpus = _corpus(spec, conv, corpus)
+    enters = _enters(corpus)
     if not enters:
         return [], [], ""
     note = ""
@@ -451,7 +449,7 @@ def reading_order(spec: Path, conv: Conventions) -> tuple[list, list, str]:
     # Each chapter sits beneath one flow. The flow that DRAWS it — whose step it expands — wins over
     # one that only links it: a sibling linking a chapter first is a cross-reference, not where the
     # chapter belongs. Only a flow nearer the start may be a parent, so the tree cannot loop.
-    drawn = _enters(spec, conv, drawn_only=True)
+    drawn = _enters(corpus, drawn_only=True)
     distance, frontier = {start: 0}, [start]
     while frontier:
         nearer = []
@@ -471,7 +469,7 @@ def reading_order(spec: Path, conv: Conventions) -> tuple[list, list, str]:
 
     # Siblings in the order the parent's flow reaches the steps they expand; a chapter the parent
     # only links has no step of its own there, so it follows the ones it draws.
-    drawn_at = _where_drawn(spec, conv)
+    drawn_at = _where_drawn(corpus)
     rows = []
 
     def visit(name: str, depth: int) -> None:
@@ -484,10 +482,11 @@ def reading_order(spec: Path, conv: Conventions) -> tuple[list, list, str]:
     return rows, sorted(set(enters) - set(distance), key=_in_step_order), note
 
 
-def chapter_title(path: Path, dialect=None) -> str:
+def chapter_title(path: Path, dialect=None, corpus: Corpus | None = None) -> str:
     """A chapter's top-level heading, as its author named it."""
-    dialect = dialect or Dialect.default()
-    return dialect.read(path.read_text(encoding="utf-8")).title()
+    if corpus is not None:
+        return corpus.source(path).document.title()
+    return (dialect or Dialect.default()).read(path.read_text(encoding="utf-8")).title()
 
 
 def _flow_links(document) -> set:
@@ -500,25 +499,26 @@ def _flow_links(document) -> set:
     return found
 
 
-def render_reading_order(spec: Path, conv: Conventions) -> str:
+def render_reading_order(spec: Path, conv: Conventions, corpus: Corpus | None = None) -> str:
     """The tree as a reader is handed it, by the command and by the agent's tool alike."""
-    rows, unreached, note = reading_order(spec, conv)
+    corpus = _corpus(spec, conv, corpus)
+    rows, unreached, note = reading_order(spec, conv, corpus)
     if not rows:
         return f"no chapters in {flows_shown(spec, conv)} match {conv.flow_glob!r}\n"
     where = spec / conv.flow_dir
     lines = ["Read the chapters in this order: the main flow first, then each chapter beneath the "
              "step it expands.", *(["", note] if note else []), ""]
-    counts = case_counts(spec, conv)
+    counts = case_counts(spec, conv, corpus)
     any_cases = any(sum(c.values()) for c in counts.values())
     for depth, name in rows:
-        title = chapter_title(where / name, conv.dialect)
+        title = chapter_title(where / name, conv.dialect, corpus)
         held = (" · " + " · ".join(f"{n} {kind}" for kind, n in counts[name].items())
                 if any_cases else "")
         lines.append(f"{'  ' * depth}{name}" + (f" — {title}" if title else "") + held)
     if unreached:
         lines += ["", "unreached — nothing above draws or links these, so a reader starting at the "
                       "top never arrives:"]
-        lines += [f"  {name}" + (f" — {t}" if (t := chapter_title(where / name, conv.dialect)) else "")
+        lines += [f"  {name}" + (f" — {t}" if (t := chapter_title(where / name, conv.dialect, corpus)) else "")
                   for name in unreached]
     return "\n".join(lines) + "\n"
 
@@ -526,7 +526,7 @@ def render_reading_order(spec: Path, conv: Conventions) -> str:
 README = "README.md"
 
 
-def readme_text(spec: Path, conv: Conventions) -> str:
+def readme_text(spec: Path, conv: Conventions, corpus: Corpus | None = None) -> str:
     """The README goldspec writes into a spec (`spe1-1-ur3`, `spe1-1-sr2`).
 
     A pointer, never a copy: it names nothing that changes when a chapter is added, so the only
@@ -534,7 +534,7 @@ def readme_text(spec: Path, conv: Conventions) -> str:
     """
     from goldspec.conventions import find_config
 
-    rows, _, _ = reading_order(spec, conv)
+    rows, _, _ = reading_order(spec, conv, corpus)
     start = rows[0][1] if rows else ""
     config = find_config(spec)
     lines = ["# Specification", "",
@@ -557,10 +557,11 @@ def readme_text(spec: Path, conv: Conventions) -> str:
     return "\n".join(lines)
 
 
-def _readme(spec: Path, conv: Conventions, report: Report) -> None:
+def _readme(corpus: Corpus, report: Report) -> None:
     """`spe1-1-sr2` — observed when missing, and held to the one thing that can go stale."""
+    spec, conv = corpus.spec, corpus.conv
     path = spec / README
-    rows, _, _ = reading_order(spec, conv)
+    rows, _, _ = reading_order(spec, conv, corpus)
     if not path.is_file():
         report.checked.append(
             f"{spec.name}/: 1 observation(s) — no {README}: an agent opening this directory has "
@@ -578,23 +579,19 @@ def _readme(spec: Path, conv: Conventions, report: Report) -> None:
             f"other than where the corpus starts; link {flow_link(conv, start)} from it")
 
 
-def _steps_by_chapter(spec: Path, conv: Conventions) -> dict[str, list[str]]:
+def _steps_by_chapter(corpus: Corpus) -> dict[str, list[str]]:
     """Each chapter's file name, and the ids of the steps it declares."""
-    from goldspec import nodes as node_format
-
-    found = {}
-    for md in _flow_files(spec, conv):
-        chapter = node_format.read(md, conv.dialect)
-        found[md.name] = [node.id for node in (chapter.nodes if chapter else ())]
-    return found
+    return {name: [node.id for node in (chapter.nodes if chapter else ())]
+            for name, chapter in corpus.chapters().items()}
 
 
-def _cases(spec: Path, conv: Conventions, report: Report) -> None:
+def _cases(corpus: Corpus, report: Report) -> None:
     """`spe7-3` — a case points at a story that exists, names its kind, and says what it must give.
     Which stories carry cases, and of which kinds, is observed and never failed."""
     from goldspec.cases import KINDS, all_cases
 
-    steps = [step for ids in _steps_by_chapter(spec, conv).values() for step in ids]
+    spec, conv = corpus.spec, corpus.conv
+    steps = [step for ids in _steps_by_chapter(corpus).values() for step in ids]
     cases = all_cases(spec, conv)
     where = f"{conv.data_dir.strip('/')}/"
     for story, held in cases.items():
@@ -630,19 +627,19 @@ def _cases(spec: Path, conv: Conventions, report: Report) -> None:
                        for line in lines]
 
 
-def case_counts(spec: Path, conv: Conventions) -> dict[str, dict[str, int]]:
+def case_counts(spec: Path, conv: Conventions, corpus: Corpus | None = None) -> dict[str, dict[str, int]]:
     """`spe7-4` — each chapter's cases by kind, counting what is written and never what passed."""
     from goldspec.cases import KINDS, all_cases
 
     cases = all_cases(spec, conv)
     counts = {}
-    for chapter, ids in _steps_by_chapter(spec, conv).items():
+    for chapter, ids in _steps_by_chapter(_corpus(spec, conv, corpus)).items():
         held = [case for step in ids for case in cases.get(step, ())]
         counts[chapter] = {kind: sum(case.kind == kind for case in held) for kind in KINDS}
     return counts
 
 
-def _reached(spec: Path, conv: Conventions, report: Report) -> None:
+def _reached(corpus: Corpus, report: Report) -> None:
     """Every flow reachable from the main flow, where the corpus names one (`spe5-sr08`).
 
     Reached means drawn as a sub-flow of a reached flow, or linked from one. A flow standing beside
@@ -653,7 +650,8 @@ def _reached(spec: Path, conv: Conventions, report: Report) -> None:
     from nothing is warned of, with the one reaching the most suggested as the main flow
     (`spe5-sr10`). Warned and never failed: naming `main_flow` is how a corpus opts into the tree.
     """
-    enters = _enters(spec, conv)
+    spec, conv = corpus.spec, corpus.conv
+    enters = _enters(corpus)
     if not conv.main_flow:
         entered = set().union(*enters.values()) if enters else set()
         roots = sorted(set(enters) - entered)
@@ -677,7 +675,7 @@ def _reached(spec: Path, conv: Conventions, report: Report) -> None:
             f"it as a step of {conv.main_flow} or of a flow under it, or link it from one")
 
 
-def _review(spec: Path, conv: Conventions, report: Report) -> None:
+def _review(corpus: Corpus, report: Report) -> None:
     """The process checks, per flow file.
 
     Two lists and no flag between them. `review` holds what has an invariant and is a fault;
@@ -686,7 +684,8 @@ def _review(spec: Path, conv: Conventions, report: Report) -> None:
     """
     from goldspec import review as process_checks
 
-    flows = _flow_files(spec, conv)
+    spec, conv = corpus.spec, corpus.conv
+    flows = corpus.files()
     # This spec's chapters, and the chapters of every spec it names as a sibling. A sibling is read
     # for what it defines and never checked here — it is gated by its own run, where it is the
     # subject rather than the context.
@@ -701,19 +700,18 @@ def _review(spec: Path, conv: Conventions, report: Report) -> None:
         # Under the sibling's own conventions, never this spec's (`spe1-1-2-ur4`): each project
         # keeps its own conventions file, and a sibling naming its flows differently was read as
         # holding nothing at all.
-        from goldspec.conventions import ConfigError, conventions_for
+        from goldspec.conventions import ConfigError
         try:
-            theirs = conventions_for(Path(other))
+            theirs = corpus.sibling(Path(other))
         except ConfigError as bad:
             report.problems.append(f"the sibling {other} cannot be read under its own conventions "
                                    f"— {bad}")
             continue
-        linked += sorted((Path(other) / theirs.flow_dir).glob(theirs.flow_glob))
+        linked += theirs.files()
 
     for path in flows:
-        report.problems += process_checks.review(path, linked, _chapter_prefix(path, conv),
-                                                 conv.dialect)
-        seen = process_checks.observations(path, linked, conv.dialect)
+        report.problems += process_checks.review(path, linked, _chapter_prefix(path, conv), corpus)
+        seen = process_checks.observations(path, linked, corpus)
         if seen:
             report.checked.append(
                 f"{path.name}: {len(seen)} observation(s) — an element nothing downstream takes is "
@@ -724,7 +722,7 @@ def _review(spec: Path, conv: Conventions, report: Report) -> None:
             report.checked += [f"  {line}" for line in seen]
 
 
-def _nodes(spec: Path, conv: Conventions, report: Report) -> None:
+def _nodes(corpus: Corpus, report: Report) -> None:
     """The chapters written as flows, over the whole spec at once.
 
     **A chapter is held to the shape it is written in, and nothing else.** One without a `## Nodes`
@@ -740,12 +738,9 @@ def _nodes(spec: Path, conv: Conventions, report: Report) -> None:
     """
     from goldspec import nodes as node_format
 
-    flows = _flow_files(spec, conv)
-    converted = {}
-    for path in flows:
-        chapter = node_format.read(path, conv.dialect)
-        if chapter is not None:
-            converted[path] = chapter
+    spec, conv = corpus.spec, corpus.conv
+    flows = corpus.files()
+    converted = {path: chapter for path in flows if (chapter := corpus.chapter(path)) is not None}
 
     report.checked.append(
         f"{len(converted)} of {len(flows)} chapter(s) in the node format, "

@@ -261,7 +261,15 @@ def read(path: Path, dialect: Dialect | None = None) -> Chapter | None:
     """
     dialect = dialect or Dialect.default()
     text = Path(path).read_text(encoding="utf-8")
-    document = dialect.read(text)
+    return chapter_of(Path(path), text, dialect.read(text), dialect)
+
+
+def chapter_of(path: Path, text: str, document: Document, dialect: Dialect) -> Chapter | None:
+    """The chapter a document already read is, or ``None`` where it is not in the node format.
+
+    Split from :func:`read` so whoever has read the file once can make the chapter from what it read
+    and not open the file again (`goldspec.corpus`).
+    """
     section = document.section("Nodes", 2)
     if section is None:
         return None
@@ -274,7 +282,7 @@ def read(path: Path, dialect: Dialect | None = None) -> Chapter | None:
     # stated for the flow as a whole.
     flow_level = tuple(sorted({p.declared_id() for p in document.before(section).paragraphs()
                                if p.declared_id()}))
-    return Chapter(Path(path), tuple(nodes), text, dialect.flow(document), flow_level, document)
+    return Chapter(path, tuple(nodes), text, dialect.flow(document), flow_level, document)
 
 
 def faults(chapter: Chapter, prefix: str, in_flow: set) -> list:

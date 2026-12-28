@@ -8,6 +8,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from goldspec.corpus import Corpus
+
 #: A prohibition reads as a rule rather than an act. Paired with an empty Out it is the shape of a
 #: constraint filed as a step.
 _PROHIBITION = re.compile(r"\b(never|nothing else|and no|only ever|must not)\b", re.I)
@@ -102,25 +104,24 @@ def chain(chapter) -> list[str]:
     return found
 
 
-def _read_elsewhere(siblings, skip, dialect=None) -> set:
+def _read_elsewhere(siblings, skip, corpus=None) -> set:
     """Every name the rest of the corpus consumes. One read per neighbouring chapter.
 
     ``skip`` is a chapter's name, or the names of every chapter that is not *the rest*.
     """
-    from goldspec import nodes as node_format
-
+    corpus = corpus or Corpus.loose()
     skip = {skip} if isinstance(skip, str) else set(skip)
     seen = set()
     for other in siblings:
         if Path(other).name in skip:
             continue
-        ch = node_format.read(Path(other), dialect)
+        ch = corpus.chapter(Path(other))
         if ch:
             seen |= {n for node in ch.nodes for n in node.consumes}
     return seen
 
 
-def unconsumed(chapter, siblings=(), dialect=None) -> list[str]:
+def unconsumed(chapter, siblings=(), corpus=None) -> list[str]:
     """Information produced here that nothing takes — in this chapter or anywhere linked.
 
     Reported as candidates rather than faults. A chapter's own product legitimately leaves, and the
@@ -128,7 +129,7 @@ def unconsumed(chapter, siblings=(), dialect=None) -> list[str]:
     accumulating with nobody downstream, which is work being done for nobody.
     """
     by_id = {n.id: n for n in chapter.nodes}
-    elsewhere = _read_elsewhere(siblings, chapter.name, dialect) if siblings else set()
+    elsewhere = _read_elsewhere(siblings, chapter.name, corpus) if siblings else set()
     found = []
     for node in chapter.nodes:
         if not chapter.flow.has_step(node.id):
@@ -364,7 +365,7 @@ def provenance(chapter) -> list[str]:
     return found
 
 
-def cross_flow(path: Path, siblings: list, dialect=None) -> list[str]:
+def cross_flow(path: Path, siblings: list, corpus=None) -> list[str]:
     """Check a sub-flow node against the chapter it drills into.
 
     The child's nodes are the ones whose ids nest under the parent's — `dev03-1` under `dev03`.
@@ -375,9 +376,8 @@ def cross_flow(path: Path, siblings: list, dialect=None) -> list[str]:
     own terminal report and the parent does not restate it — a refusal stays inside its sub-flow,
     because drawing it at the parent grows loops a person cannot read.
     """
-    from goldspec import nodes as node_format
-
-    parent = node_format.read(Path(path), dialect)
+    corpus = corpus or Corpus.loose()
+    parent = corpus.chapter(Path(path))
     if parent is None:
         return []
     name, found = parent.name, []
@@ -392,7 +392,7 @@ def cross_flow(path: Path, siblings: list, dialect=None) -> list[str]:
         for other in siblings:
             if Path(other) == Path(path):
                 continue
-            ch = node_format.read(Path(other), dialect)
+            ch = corpus.chapter(Path(other))
             if ch and expands(drawn, ch):
                 child, child_path = ch, other
                 break
@@ -425,7 +425,7 @@ def cross_flow(path: Path, siblings: list, dialect=None) -> list[str]:
                          f"it drills into consumes")
         # The sub-flow and everything it drills into, at whatever depth (`spe5-sr09`): an element
         # made and taken below the child never left it, so it is not owed at this step.
-        elsewhere = _read_elsewhere(siblings, _beneath(Path(child_path), siblings, dialect), dialect)
+        elsewhere = _read_elsewhere(siblings, _beneath(Path(child_path), siblings, corpus), corpus)
         # `spe5-sr07` — a taker of a PART reads a producer of the whole, and taking the whole is
         # not a demand for any particular part. This read the rule backwards: `story` consumed by
         # any chapter made every `story.*` a child produced look wanted, so a parent was told to
@@ -443,12 +443,11 @@ def cross_flow(path: Path, siblings: list, dialect=None) -> list[str]:
     return found
 
 
-def _beneath(top: Path, siblings, dialect=None) -> set:
+def _beneath(top: Path, siblings, corpus=None) -> set:
     """``top``'s name and the names of every chapter it drills into, at whatever depth."""
-    from goldspec import nodes as node_format
-
-    chapters = {Path(p).name: node_format.read(Path(p), dialect) for p in siblings}
-    chapters[top.name] = chapters.get(top.name) or node_format.read(top, dialect)
+    corpus = corpus or Corpus.loose()
+    chapters = {Path(p).name: corpus.chapter(Path(p)) for p in siblings}
+    chapters[top.name] = chapters.get(top.name) or corpus.chapter(top)
     found, todo = set(), [top.name]
     while todo:
         name = todo.pop()
@@ -470,7 +469,7 @@ def expands(drawn: str, chapter) -> bool:
     return any(re.fullmatch(rf"{re.escape(drawn)}-[a-z]?\d+", n.id) for n in chapter.nodes)
 
 
-def review(path: Path, siblings=(), prefix: str | None = None, dialect=None) -> list[str]:
+def review(path: Path, siblings=(), prefix: str | None = None, corpus=None) -> list[str]:
     """Every check above, against one chapter. Empty means nothing found.
 
     `chain` cannot see a sub-flow's entry point: a chapter whose nodes nest under a parent id takes
@@ -482,9 +481,8 @@ def review(path: Path, siblings=(), prefix: str | None = None, dialect=None) -> 
     **One read.** `nodes.read` observes the markdown once and hands back the chapter; every check
     below is a pure function of that. Nothing here opens the file again.
     """
-    from goldspec import nodes as node_format
-
-    chapter = node_format.read(Path(path), dialect)
+    corpus = corpus or Corpus.loose()
+    chapter = corpus.chapter(Path(path))
     if chapter is None:
         return []
     # The caller's, because only the caller knows the project's conventions. Derived here from the
@@ -499,10 +497,10 @@ def review(path: Path, siblings=(), prefix: str | None = None, dialect=None) -> 
             + attribution(chapter) + stamped(chapter) + padded(chapter, prefix)
             + chain(chapter) + provenance(chapter) + prohibitions(chapter)
             + restates_a_step(chapter)
-            + (cross_flow(path, siblings, dialect) if siblings else []))
+            + (cross_flow(path, siblings, corpus) if siblings else []))
 
 
-def observations(path, siblings=(), dialect=None) -> list[str]:
+def observations(path, siblings=(), corpus=None) -> list[str]:
     """What is worth a reader's eye and is not a fault. Reported always, never gated.
 
     `unconsumed` is the whole of this, and it belongs here rather than beside the checks because it
@@ -515,7 +513,6 @@ def observations(path, siblings=(), dialect=None) -> list[str]:
     beside it, which is how a corpus comes to run with its real gates off for the sake of one
     report.
     """
-    from goldspec import nodes as node_format
-
-    chapter = node_format.read(Path(path), dialect)
-    return unconsumed(chapter, siblings, dialect) if chapter is not None else []
+    corpus = corpus or Corpus.loose()
+    chapter = corpus.chapter(Path(path))
+    return unconsumed(chapter, siblings, corpus) if chapter is not None else []

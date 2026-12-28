@@ -18,7 +18,8 @@ from pathlib import Path
 
 from goldspec import nodes
 from goldspec.conventions import Conventions
-from goldspec.specgate import _flow_files, named_id_pattern, reading_order, render_reading_order
+from goldspec.corpus import Corpus
+from goldspec.specgate import named_id_pattern, reading_order, render_reading_order
 
 #: What a part is held to, in bytes (`spe6-3-1-sr3`). Bytes because that is all this can count; what
 #: a model's context takes of it is unmeasured (`spe6-3-1-u2`).
@@ -62,12 +63,14 @@ def _requirement(chapter: nodes.Chapter, node_id: str, req_id: str) -> tuple[str
     return req.text, req.line, req.last or req.line
 
 
-class _Corpus:
-    """The chapters of one spec, read once."""
+class _Lookup:
+    """Where in a spec's chapters an id is: asked of a :class:`~goldspec.corpus.Corpus`, which has
+    read each chapter once."""
 
     def __init__(self, spec: Path, conv: Conventions):
+        self.corpus = Corpus(spec, conv)
         self.spec, self.conv = spec, conv
-        self.chapters = [c for path in _flow_files(spec, conv) if (c := nodes.read(path, conv.dialect))]
+        self.chapters = [c for c in self.corpus.chapters().values() if c is not None]
 
     def step(self, ident: str):
         for chapter in self.chapters:
@@ -110,7 +113,7 @@ def _owner(chapter: nodes.Chapter, line: int) -> str:
     return chapter.owner_of(line) or chapter.path.stem
 
 
-def _named_in(corpus: _Corpus, ident: str, own: tuple = ()) -> str:
+def _named_in(corpus: _Lookup, ident: str, own: tuple = ()) -> str:
     """Where else the corpus names ``ident`` (`spe6-3-1-sr8`): by step and line, never in a
     drawing, which is where a step is declared, and never on the lines that declare it."""
     an_id = named_id_pattern(corpus.conv)
@@ -130,7 +133,7 @@ def _header(chapter: nodes.Chapter, first: int, last: int) -> str:
     return f"{chapter.path} lines {first}-{last} · last updated {_stamp(chapter)}"
 
 
-def _step(corpus: _Corpus, chapter: nodes.Chapter, node: nodes.Node) -> str:
+def _step(corpus: _Lookup, chapter: nodes.Chapter, node: nodes.Node) -> str:
     first, last = _step_lines(chapter, node.id)
     before, after = _neighbours(chapter, node)
     wholes = {req.id: _requirement(chapter, node.id, req.id)[0] for req in node.requirements}
@@ -193,7 +196,7 @@ def _step(corpus: _Corpus, chapter: nodes.Chapter, node: nodes.Node) -> str:
     return text
 
 
-def _requirement_part(corpus: _Corpus, chapter: nodes.Chapter, node: nodes.Node,
+def _requirement_part(corpus: _Lookup, chapter: nodes.Chapter, node: nodes.Node,
                       req: nodes.Requirement) -> str:
     text, first, last = _requirement(chapter, node.id, req.id)
     own = tuple((chapter.path, n) for n in range(first, last + 1))
@@ -204,7 +207,7 @@ def _requirement_part(corpus: _Corpus, chapter: nodes.Chapter, node: nodes.Node,
         f"Ask next: goldspec show {node.id} (the step it belongs to)"]) + "\n"
 
 
-def _kinded_part(corpus: _Corpus, chapter: nodes.Chapter, ident: str) -> str:
+def _kinded_part(corpus: _Lookup, chapter: nodes.Chapter, ident: str) -> str:
     """The paragraph that states a decision or a parameter (`spe6-3-1-sr7`)."""
     paragraph = chapter.document.declaring(ident)
     start, end = paragraph.line, paragraph.last()
@@ -243,12 +246,12 @@ def nothing_named(ident: str) -> str:
             "goldspec show, with no ID, lists the chapters")
 
 
-def _part(corpus: _Corpus, ident: str | None) -> str:
+def _part(corpus: _Lookup, ident: str | None) -> str:
     spec, conv = corpus.spec, corpus.conv
     if not ident:
-        rows = reading_order(spec, conv)[0]
+        rows = reading_order(spec, conv, corpus.corpus)[0]
         first = Path(rows[0][1]).stem if rows else ""
-        return render_reading_order(spec, conv) + (
+        return render_reading_order(spec, conv, corpus.corpus) + (
             f"\nAsk next: goldspec show {first} (one chapter's steps)\n" if first else "")
     if (step := corpus.step(ident)):
         return _step(corpus, *step)
@@ -263,7 +266,7 @@ def _part(corpus: _Corpus, ident: str | None) -> str:
 
 def show(spec: Path, conv: Conventions, ident: str | None) -> str:
     """The part named, or the chapters in reading order for none. Raises :class:`NothingNamed`."""
-    return _part(_Corpus(spec, conv), ident)
+    return _part(_Lookup(spec, conv), ident)
 
 
 def show_all(spec: Path, conv: Conventions, idents: list[str]) -> tuple[str, list[str]]:
@@ -272,7 +275,7 @@ def show_all(spec: Path, conv: Conventions, idents: list[str]) -> tuple[str, lis
     The spec is read once however many ids are asked (`spe6-3-1-nfr2`). An id that names nothing is
     said in its place and does not stop the others (`spe6-3-1-sr9`).
     """
-    corpus = _Corpus(spec, conv)
+    corpus = _Lookup(spec, conv)
     parts, missing = [], []
     for ident in idents:
         try:
