@@ -246,7 +246,8 @@ class Table:
     def last(self) -> int:
         return self.row_lines[-1] if self.row_lines else self.line + len(self.rows)
 
-    def _line_of(self, index: int) -> int:
+    def line_of(self, index: int) -> int:
+        """The line the row at ``index`` is on."""
         return self.row_lines[index] if index < len(self.row_lines) else self.line + 1 + index
 
     def information(self, grammar: Grammar = STANDARD) -> Information:
@@ -258,7 +259,7 @@ class Table:
             found = grammar.information(cells[0].plain.strip()) if len(cells) >= 5 else None
             direction = _direction(cells[1].plain) if len(cells) >= 5 else None
             if not found or direction is None:
-                unread.append(UnreadRow(cells, self._line_of(index)))
+                unread.append(UnreadRow(cells, self.line_of(index)))
                 continue
             read.append(InformationRow(found[1], found[0], direction, cells[2],
                                        cells[2].names(), cells[3].plain.strip(), cells[4].plain.strip()))
@@ -296,7 +297,7 @@ class Blocks:
         for block in self.blocks:
             if isinstance(block, Table):
                 for index, row in enumerate(block.rows):
-                    found += [(target, block._line_of(index)) for cell in row for target in cell.links]
+                    found += [(target, block.line_of(index)) for cell in row for target in cell.links]
             elif hasattr(block, "text"):
                 found += [(target, block.line) for target in block.text.links]
         return found

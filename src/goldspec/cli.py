@@ -18,15 +18,15 @@ from goldspec.project import NoSpecFound, Project, SpecNotThere
 
 def _show(argv: list[str]) -> int:
     """`goldspec show [ID]` — one part of the spec by id, for a reader with little context
-    (`spe6-3-1-sr1`)."""
+    (`spe6-3-1-sr01`)."""
     from goldspec.show import LIMIT, nothing_named
 
     parser = argparse.ArgumentParser(
         prog="goldspec show", formatter_class=argparse.RawDescriptionHelpFormatter,
         description="Print one part of the spec, as plain text of at most "
                     f"{LIMIT} bytes, without reading a chapter file.",
-        epilog="ID is a step (spe6-3-1), a requirement or unknown (spe6-3-1-ur4), a decision or "
-               "parameter, or a chapter's file name. With no ID, the chapters in reading order. "
+        epilog="ID is a step (spe6-3-1), a requirement or unknown (spe6-3-1-ur4), an information "
+               "row (spe6-3-1-inf01), a decision or parameter, a glossary term, or a chapter's file name. With no ID, the chapters in reading order. "
                "Each part ends with what to ask next.")
     parser.add_argument("ids", nargs="*", metavar="ID",
                         help="what to show; several are answered in one call, in the order asked")

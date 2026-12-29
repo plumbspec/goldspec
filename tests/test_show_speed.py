@@ -24,7 +24,7 @@ from goldspec.conventions import conventions_for
 
 REPO = Path(__file__).resolve().parent.parent
 SPEC = REPO / "spec"
-IDS = ["spe6-3-1", "spe6-3-1-ur4", "spe6-3-1-sr2", "spe6-3-1-u7",
+IDS = ["spe6-3-1", "spe6-3-1-ur4", "spe6-3-1-sr02", "spe6-3-1-u7",
        "spe6-3-2", "spe6-3-3", "spe6-3-7", "spe1-1"]
 
 

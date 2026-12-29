@@ -182,7 +182,7 @@ def _chapter_prefix(md: Path, conv: Conventions) -> str:
 
 def named_id_pattern(conv: Conventions) -> "re.Pattern":
     """What a chapter's prose names as an id of this spec (`spe5-ur09`), and what `goldspec show`
-    reads to say where an id is named (`spe6-3-1-sr8`): one rule, so the gate and the answer cannot
+    reads to say where an id is named (`spe6-3-1-sr08`): one rule, so the gate and the answer cannot
     disagree about what names what."""
     return STANDARD.named(conv.namespace)
 

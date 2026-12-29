@@ -1,6 +1,6 @@
 # spe6-3 · answer an audience
 
-**Last updated** 2026-12-26 v6
+**Last updated** 2026-12-29 v7
 
 What somebody does to answer one of the several audiences a plan has — an executive reading budget
 and schedule, whoever asks what is actually in place, whoever asks what a change would cost —
@@ -69,22 +69,29 @@ flowchart TD
     working notes that bear on it, so the reader assembles none of that
 
 #### System Requirements
-  * spe6-3-1-sr1 - `goldspec show ID`, and the `show` agent tool, answer a step id, a requirement or
-    unknown id, a decision or parameter id, or a chapter; with none, the chapters in reading order
-  * spe6-3-1-sr2 - a part is compact plain text unless another form is asked for
-  * spe6-3-1-sr3 - a part stays within a stated size, and whatever is left out for it is said, with
+  * spe6-3-1-sr01 - `goldspec show ID`, and the `show` agent tool, answer a step id, a requirement or
+    unknown id, an information row id, a decision or parameter id, a glossary term, or a chapter;
+    with none, the chapters in reading order
+  * spe6-3-1-sr02 - a part is compact plain text unless another form is asked for
+  * spe6-3-1-sr03 - a part stays within a stated size, and whatever is left out for it is said, with
     the command that fetches it
-  * spe6-3-1-sr4 - a part ends with what can be asked next
-  * spe6-3-1-sr5 - a requirement is handed whole, its wrapped lines joined
-  * spe6-3-1-sr6 - a part names its chapter file, the lines it was read from and the chapter's stamp
-  * spe6-3-1-sr7 - a decision or a parameter is handed whole, the paragraph that states it, with the
+  * spe6-3-1-sr04 - a part ends with what can be asked next
+  * spe6-3-1-sr05 - a requirement is handed whole, its wrapped lines joined
+  * spe6-3-1-sr06 - a part names its chapter file, the lines it was read from and the chapter's stamp
+  * spe6-3-1-sr07 - a decision or a parameter is handed whole, the paragraph that states it, with the
     step it is stated under, or the chapter when it is stated for the whole flow
-  * spe6-3-1-sr8 - a part says which steps name its id, by the line, in their prose, requirements
+  * spe6-3-1-sr08 - a part says which steps name its id, by the line, in their prose, requirements
     and rows, read by the rule the gates hold a named id to (spe5-ur09), so the answer and the gate
     cannot disagree about what names what
-  * spe6-3-1-sr9 - several ids are answered in one call, each part as it would be alone, in the
+  * spe6-3-1-sr09 - several ids are answered in one call, each part as it would be alone, in the
     order asked and set apart by a rule; an id that names nothing is said in its place and does
     not stop the others being answered
+  * spe6-3-1-sr10 - an information row is handed whole as the step states it: its direction, what it
+    names, whether it is required and where it comes from, with the step that holds it
+  * spe6-3-1-sr11 - a glossary term is handed with its meaning as the glossary states it, the chapter
+    and lines it is stated on; a term is matched whatever its case, an id of any other kind is
+    answered before a term of the same spelling, and a term stated in more than one chapter is
+    handed once for each
 
 #### Non-Functional Requirements
   * spe6-3-1-nfr1 - an authored view is a second source of truth and drifts by default

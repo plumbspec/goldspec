@@ -36,7 +36,7 @@ from goldspec.mcpwire import Tool, stdio
 INSTRUCTIONS = (
     "goldspec checks a written specification against its method's gates. Call `chapters` first, "
     "and read the spec in the order it returns, the main flow first; to read one part and not a "
-    "whole chapter, call `show` with a step, a requirement or a chapter's file name. Call `gates` after "
+    "whole chapter, call `show` with a step, a requirement, an information row, a glossary term or a chapter's file name. Call `gates` after "
     "writing or changing a spec chapter, before writing the tests that cite it: it returns every "
     "fault with the file, the id and what to do about it, then what the run read. Faults are a "
     "result, not an error; fix them and call it again until it reports 0. When the result names a "
@@ -142,7 +142,8 @@ TOOLS = [
                                  "order given, in one call, so the spec is read once"},
           "id": {"type": "string",
                  "description": "omit to list the chapters; otherwise a step, a requirement or "
-                                "unknown, or a chapter file name"},
+                                "unknown, an information row, a glossary term, or a chapter "
+                                "file name"},
           "spec": {"type": "string",
                    "description": "omit to read this project's spec; give a directory only to "
                                   "read a different one"}},

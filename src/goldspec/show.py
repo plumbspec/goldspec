@@ -2,13 +2,13 @@
 
 For a reader with too little context to read a chapter: a step, a requirement or an unknown, a
 chapter's step titles, or with no id the chapters in reading order. Every part is compact plain
-text (`spe6-3-1-sr2`), says which file and lines it was read from and the chapter's stamp
-(`spe6-3-1-sr6`), and ends with what can be asked next (`spe6-3-1-sr4`).
+text (`spe6-3-1-sr02`), says which file and lines it was read from and the chapter's stamp
+(`spe6-3-1-sr06`), and ends with what can be asked next (`spe6-3-1-sr04`).
 
 Read from the same :class:`~goldspec.nodes.Chapter` the gates read, so a part is derived and never a
 second copy of the spec. The one thing it reads from the lines instead is a requirement's whole
 text: the chapter parser keeps a requirement's first line, which is all the gates need, and a part
-hands it whole (`spe6-3-1-sr5`).
+hands it whole (`spe6-3-1-sr05`).
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from goldspec.corpus import Corpus
 from goldspec.ids import Grammar
 from goldspec.specgate import named_id_pattern, reading_order, render_reading_order
 
-#: What a part is held to, in bytes (`spe6-3-1-sr3`). Bytes because that is all this can count; what
+#: What a part is held to, in bytes (`spe6-3-1-sr03`). Bytes because that is all this can count; what
 #: a model's context takes of it is unmeasured (`spe6-3-1-u2`).
 LIMIT = 4000
 
@@ -86,6 +86,27 @@ class _Lookup:
                         return chapter, node, req
         return None
 
+    def row(self, ident: str):
+        """An information row, by its id, with the step that holds it."""
+        for chapter in self.chapters:
+            for node in chapter.nodes:
+                for row in node.rows:
+                    if row.row_id == ident:
+                        return chapter, node, row
+        return None
+
+    def terms(self, asked: str) -> list:
+        """Every glossary row in the corpus whose term is ``asked``, whatever its case, as
+        ``(chapter, term, meaning, line)`` — a word stated in two chapters is stated twice."""
+        found = []
+        for chapter in self.chapters:
+            glossary = chapter.document.section("Glossary", 2)
+            for table in (glossary.tables() if glossary else ()):
+                for index, cells in enumerate(table.rows):
+                    if len(cells) >= 2 and cells[0].plain.strip().casefold() == asked.strip().casefold():
+                        found.append((chapter, cells[0].plain.strip(), cells[1].quoted(), table.line_of(index)))
+        return found
+
     def kinded(self, ident: str):
         """A decision or a parameter, stated under a step or for a chapter's whole flow."""
         for chapter in self.chapters:
@@ -113,7 +134,7 @@ def _owner(chapter: nodes.Chapter, line: int) -> str:
 
 
 def _named_in(corpus: _Lookup, ident: str, own: tuple = ()) -> str:
-    """Where else the corpus names ``ident`` (`spe6-3-1-sr8`): by step and line, never in a
+    """Where else the corpus names ``ident`` (`spe6-3-1-sr08`): by step and line, never in a
     drawing, which is where a step is declared, and never on the lines that declare it."""
     an_id = named_id_pattern(corpus.conv)
     found: dict = {}
@@ -206,8 +227,27 @@ def _requirement_part(corpus: _Lookup, chapter: nodes.Chapter, node: nodes.Node,
         f"Ask next: goldspec show {node.id} (the step it belongs to)"]) + "\n"
 
 
+def _row_part(corpus: _Lookup, chapter: nodes.Chapter, node: nodes.Node, row: nodes.Row) -> str:
+    """An information row as the step states it (`spe6-3-1-sr10`)."""
+    first, last = _step_lines(chapter, node.id)
+    lines = chapter.text.splitlines()
+    line = next(n for n in range(first, last + 1) if lines[n - 1].startswith(f"| {row.row_id} |"))
+    return "\n".join([
+        f"{row.row_id} · information row of step {node.id} · {node.title}", _header(chapter, line, line), "",
+        f"{row.io}: {row.description} — required {row.required}, {row.provenance}", "",
+        _named_in(corpus, row.row_id, ((chapter.path, line),)), "",
+        f"Ask next: goldspec show {node.id} (the step that holds it)"]) + "\n"
+
+
+def _term_part(chapter: nodes.Chapter, term: str, meaning: str, line: int) -> str:
+    """A glossary term with its meaning as the glossary states it (`spe6-3-1-sr11`)."""
+    return "\n".join([
+        f"{term} · glossary term of {chapter.path.name}", _header(chapter, line, line), "", meaning, "",
+        f"Ask next: goldspec show {chapter.path.name} (this chapter's steps)"]) + "\n"
+
+
 def _kinded_part(corpus: _Lookup, chapter: nodes.Chapter, ident: str) -> str:
-    """The paragraph that states a decision or a parameter (`spe6-3-1-sr7`)."""
+    """The paragraph that states a decision or a parameter (`spe6-3-1-sr07`)."""
     paragraph = chapter.document.declaring(ident)
     start, end = paragraph.line, paragraph.last()
     text = paragraph.text.quoted()
@@ -236,12 +276,12 @@ def _chapter_part(chapter: nodes.Chapter) -> str:
     return text
 
 
-#: What sets one part from the next when several are asked for (`spe6-3-1-sr9`).
+#: What sets one part from the next when several are asked for (`spe6-3-1-sr09`).
 RULE = "\n---\n\n"
 
 
 def nothing_named(ident: str) -> str:
-    return (f"no step, requirement, unknown, decision, parameter or chapter named {ident}; "
+    return (f"no step, requirement, unknown, information row, decision, parameter, glossary term or chapter named {ident}; "
             "goldspec show, with no ID, lists the chapters")
 
 
@@ -256,10 +296,14 @@ def _part(corpus: _Lookup, ident: str | None) -> str:
         return _step(corpus, *step)
     if (req := corpus.requirement(ident)):
         return _requirement_part(corpus, req[0], req[1], req[2])
+    if (row := corpus.row(ident)):
+        return _row_part(corpus, *row)
     if (chapter := corpus.kinded(ident)):
         return _kinded_part(corpus, chapter, ident)
     if (chapter := corpus.chapter(ident)):
         return _chapter_part(chapter)
+    if (terms := corpus.terms(ident)):
+        return RULE.join(_term_part(*term) for term in terms)
     raise NothingNamed(ident)
 
 
@@ -272,7 +316,7 @@ def show_all(spec: Path, conv: Conventions, idents: list[str]) -> tuple[str, lis
     """Each id's part in the order asked, set apart by a rule, and the ids that named nothing.
 
     The spec is read once however many ids are asked (`spe6-3-1-nfr2`). An id that names nothing is
-    said in its place and does not stop the others (`spe6-3-1-sr9`).
+    said in its place and does not stop the others (`spe6-3-1-sr09`).
     """
     corpus = _Lookup(spec, conv)
     parts, missing = [], []

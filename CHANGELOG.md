@@ -2,6 +2,14 @@
 
 What each release gives you, and what to change to take it.
 
+## Unreleased — `goldspec show` answers an information row and a glossary term
+
+`goldspec show ord2-inf1` prints the row as the step states it: its direction, what it names, whether it is required and where it comes
+from, the file and line it is on, the step that holds it and where else the spec names it. `goldspec show Basket` prints a glossary
+term with its meaning and the line it is stated on; the term matches whatever its case, an id of any other kind is answered before a
+term of the same spelling, and a term stated in two chapters is printed once for each. Both go through the `show` tool as well and mix
+with any other id in one call. A decision or parameter (`ord-P1`) was already answered.
+
 ## Unreleased — a flow's arrows are all read, or named
 
 A flowchart drawn with a two-way arrow was read as if the arrow were not there, and so was one drawn
