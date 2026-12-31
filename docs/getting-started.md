@@ -209,8 +209,7 @@ and the gate says so:
       produces and another chapter consumes
 
 goldspec's own spec is laid out this way: `spe-specify-a-process.md` is the main flow;
-`spe1-1-enter-the-method.md`, `spe6-1-…`, `spe6-2-…` and `spe6-3-…` expand its steps; and
-`spe6-2-3-1-share-a-word-across-owners.md` expands a step of `spe6-2`.
+`spe1-1-enter-the-method.md`, `spe6-1-…` and `spe6-3-…` expand its steps.
 
 Name the main flow in your conventions with `main_flow`, and the gate holds the rest: **a flow
 neither drawn from it nor linked from a flow that is reached is a fault.** Left unnamed, nothing can
@@ -1192,7 +1191,7 @@ joined by hyphens; a drill-down keeps its parent's numbers:
 | `chapter-*.md` | `ch` | `chapter-01-ordering.md` | `ch01`, in a corpus of ten or more chapters |
 | `flow-*.md` | `req` | `flow-1-repairs.md` | `req1` |
 | `story-*.md` | `ord` | `story-7.2-refunds.md` | `ord7-2` |
-| `*-*.md` | `spe` | `spe6-2-3-1-share-a-word-across-owners.md` | `spe6-2-3-1` |
+| `*-*.md` | `spe` | `spe1-1-enter-the-method.md` | `spe1-1` |
 
 The last row is a file named by sigil, as goldspec's own spec is: the prefix is the namespace and
 every number that follows it in the file name, at whatever depth. Get the number wrong and every id

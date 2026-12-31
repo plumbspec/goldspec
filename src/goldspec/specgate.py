@@ -316,7 +316,7 @@ def check_spec_directory(spec: Path, conv: Conventions, cited_from: Path | None 
     # citation is. Only an id in this spec's namespace is read: it is the one form of reference the
     # method prescribes, so it is the one that certainly means a chapter of this spec. *Chapter 4*
     # in words may mean a book's. A requirement or a row may be named in prose though a test may
-    # not cite one, and a sibling may declare ids in this namespace (`spe6-2-2`), so both count.
+    # not cite one, and a sibling may declare ids in this namespace (`spe1-1-2`), so both count.
     known = _named_anywhere(corpus)
     for other in conv.siblings:
         from goldspec.conventions import ConfigError
@@ -736,7 +736,7 @@ def _review(corpus: Corpus, report: Report) -> None:
 
 
 def _nodes(corpus: Corpus, report: Report) -> None:
-    """The chapters written as flows, over the whole spec at once.
+    """The chapters written as flows, over the whole spec at once (`spe1-1-6`).
 
     **A chapter is held to the shape it is written in, and nothing else.** One without a `## Nodes`
     section is read the old way and *counted*; it never reaches these checks, so a corpus that

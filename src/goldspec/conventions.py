@@ -98,7 +98,7 @@ class Conventions:
     data_dir: str = DATA_DIR
     #: Other spec directories of the same corpus — **resolved against, never checked**.
     #:
-    #: A namespace spans repositories (`spe6-2-2`) and so does the element corpus: this methodology's
+    #: A namespace spans repositories (`spe1-1-2`) and so does the element corpus: this methodology's
     #: chapter 7 consumes elements the tool's chapters 1 and 2 define, and the tool's chapter 0
     #: consumes one of ours. Run over either directory alone, four correct references read as
     #: consumed-and-defined-nowhere.

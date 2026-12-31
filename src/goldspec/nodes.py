@@ -390,7 +390,7 @@ def faults(chapter: Chapter, prefix: str, in_flow: set) -> list:
                              f"claims is answered for by whichever is read first"))
             requirements_seen.add(req.id)
 
-    # A node drawn and never expanded is the half that goes unnoticed: the diagram looks complete.
+    # A node drawn and never expanded is the half that goes unnoticed: the diagram looks complete (`spe2-ur3`).
     for drawn in sorted({i for i in in_flow if i.startswith(prefix)} - seen):
         found.append(Finding(Code.FLOW_DRAWN_WITHOUT_A_NODE, f"{name}#{drawn} is drawn in the flow and has no node block — the diagram is "
                      "the authority and the expansion is what a reader follows it into"))

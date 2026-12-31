@@ -34,6 +34,7 @@ class Requirement(NamedTuple):
 class Grammar:
     """The shape of an id, and the words that go with its parts."""
 
+    #: A constraint is a requirement with its own id, beside the step it constrains (`spe4-ur1`, `spe4-sr1`).
     #: ``(sigil, the section that holds its entries, what one is called)`` in the order a node states them. A row of
     #: information is not here: it is read with the table it is in, under :attr:`info`.
     kinds: tuple = (("ur", "User Requirements", "user requirement"),

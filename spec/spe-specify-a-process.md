@@ -1,15 +1,13 @@
 # spe · specify a process
 
-**Last updated** 2026-12-27 v14
+**Last updated** 2026-12-30 v15
 
 What somebody who owns a process does to write it down, so that what they decided can be argued
 with and what they left out can be found. This is the method's main flow: every other flow is one
 of its steps. A team with specifications already written enters through
-[spe1-1 · enter the method](spe1-1-enter-the-method.md); another approach to a stamped flow is weighed in
-[spe6-1 · weigh an alternative](spe6-1-weigh-an-alternative.md); what this produces is held by
-[spe6-2 · keep the corpus](spe6-2-keep-the-corpus.md), where technical staff also reconcile a word
-two owners' specs both define; and [spe6-3 · answer an audience](spe6-3-answer-an-audience.md) reads
-the result. Every other chapter's file is named for the step it expands, so the names alone show
+[spe1-1 · enter the method](spe1-1-enter-the-method.md); a flow proposed in place of a stamped one is held to
+the same checks in [spe6-1 · gate a proposed flow](spe6-1-gate-a-proposed-flow.md); and
+[spe6-3 · answer an audience](spe6-3-answer-an-audience.md) reads the result. Every other chapter's file is named for the step it expands, so the names alone show
 the tree.
 
 ```mermaid
@@ -27,9 +25,8 @@ flowchart TD
     CASES[[<b>spe7</b> · give each story the cases that show it holds<br/>▸ drills down]]:::subroutine
     GATE[<b>spe5</b> · run the gates and read what they found]:::process
     STAMP[<b>spe6</b> · stamp it]:::process
-    ALTQ{another approach<br/>worth weighing?}:::question
-    ALT[[<b>spe6-1</b> · weigh an alternative<br/>▸ drills down]]:::subroutine
-    CUS[[<b>spe6-2</b> · keep the corpus<br/>▸ drills down]]:::subroutine
+    ALTQ{a flow proposed<br/>in place of this one?}:::question
+    ALT[[<b>spe6-1</b> · gate a proposed flow<br/>▸ drills down]]:::subroutine
     VIE[[<b>spe6-3</b> · answer an audience<br/>▸ drills down]]:::subroutine
 
     OUT([<b>END</b> · a chapter a person reads, a gate holds,<br/>and an audience is answered from]):::good
@@ -43,7 +40,7 @@ flowchart TD
     GATE -->|faults| STORY
     GATE -->|clean| STAMP --> ALTQ
     ALTQ -->|yes| ALT --> DRAW
-    ALTQ -->|no| CUS --> VIE --> OUT
+    ALTQ -->|no| VIE --> OUT
 
     classDef terminal fill:#eef0ee,stroke:#52514e,color:#0b0b0b;
     classDef process fill:#e9eef5,stroke:#2a78d6,color:#0b0b0b;
@@ -272,8 +269,8 @@ flowchart TD
   * spe4-sr4 - a change answers with the faults it introduced and no others
   * spe4-sr5 - a change that cannot be made leaves the chapter byte for byte as it was
   * spe4-sr6 - an addition whose number is wider than those already there renumbers that step's
-    requirements of its kind, and every citation of them in the corpus and its tests, in one pass, as
-    spe6-2-2-sr3 holds: the spec is written as it should be, and what cites it follows
+    requirements of its kind, and every citation of them in the corpus and its tests, in one pass: the spec is written as it should be, and what cites it
+    follows
 
 #### Non-Functional Requirements
   * spe4-nfr1 - if the story and the requirements are complete, there is no prose left to write
@@ -285,11 +282,10 @@ flowchart TD
     chapter
 
 #### Unknowns
-  * spe4-u1 - how a person ratifies what a change made by an agent did to a claim, as spe6-2-4-ur2
-    requires, is undecided: by reviewing the diff, or by a step of its own
-  * spe4-u2 - removing or superseding a requirement by id is undecided: spe6-2-5 records what
-    replaced a claim as data, which goldspec does not yet keep; offering no removal until it does is
-    one answer
+  * spe4-u1 - how a person ratifies what a change made by an agent did to a claim is undecided: by
+    reviewing the diff, or by a step of its own
+  * spe4-u2 - removing or superseding a requirement by id is undecided: what replaced a claim is not
+    kept as data, so offering no removal until it is would be one answer
   * spe4-u3 - whether a story, an information row, the flow drawing or a whole step is changed by id
     is undecided
   * spe4-u4 - whether a change moves the chapter's stamp is undecided: spe6-sr1 derives it from the
@@ -477,40 +473,17 @@ flowchart TD
 
 ---
 
-### spe6-1 · weigh an alternative
+### spe6-1 · gate a proposed flow
 
-> **As somebody with a stamped flow I want to explore another approach without copying the plan,
-> so that I choose between them knowing what each needs.**
+> **As somebody with a stamped flow I want a proposed replacement checked before I adopt it,
+> so that accepting a suggestion is not the step where its faults become mine.**
 
 #### Information
 
 | Information | IO | Description | Required | Provenance |
 |---|---|---|---|---|
 | spe6-1-inf1 | In | `flow` | yes | spe1 |
-| spe6-1-inf2 | Out | `disposition` | yes | derived |
-
-#### User Requirements
-
-#### System Requirements
-
-#### Non-Functional Requirements
-
-#### Unknowns
-
-
----
-
-### spe6-2 · keep the corpus
-
-> **As somebody responsible for what this produces I want it held so a citation written today
-> still resolves in ten years, so that a chapter outlives its document.**
-
-#### Information
-
-| Information | IO | Description | Required | Provenance |
-|---|---|---|---|---|
-| spe6-2-inf1 | In | `chapter` | yes | spe1 |
-| spe6-2-inf2 | Out | `subject.key` | yes | derived |
+| spe6-1-inf2 | Out | `flow_completeness` | yes | derived |
 
 #### User Requirements
 
@@ -532,7 +505,7 @@ flowchart TD
 
 | Information | IO | Description | Required | Provenance |
 |---|---|---|---|---|
-| spe6-3-inf1 | In | `subject.key` | yes | spe6-2 |
+| spe6-3-inf1 | In | `chapter` | yes | spe1 |
 | spe6-3-inf2 | Out | `view` | yes | derived |
 
 #### User Requirements

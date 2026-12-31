@@ -1,6 +1,6 @@
 # spe1-1 · enter the method
 
-**Last updated** 2026-10-26 v6
+**Last updated** 2026-12-30 v7
 
 What a team with years of specifications in whatever shape they accumulated does to start using
 this method on them — without hand-converting everything first, and without a day where nothing
@@ -11,19 +11,13 @@ afterwards.
 flowchart TD
     IN([<b>START</b> · specifications in whatever shape<br/>they accumulated, and no method yet]):::terminal
 
-    BRING[<b>spe1-1-1</b> · bring the corpus in, in one audited pass]:::process
     EXTENT[<b>spe1-1-2</b> · state what the corpus is]:::process
-    MULTIQ{does the project<br/>carry more than one spec?}:::question
-    OWN[<b>spe1-1-3</b> · let each spec own its domain outright]:::process
-    ADD[<b>spe1-1-4</b> · add to a spec without forking it]:::process
     CONV[<b>spe1-1-5</b> · convert one chapter, renumbering nothing]:::process
     HELD[<b>spe1-1-6</b> · judge each chapter by the shape it is written in]:::process
 
     OUT([<b>END</b> · a corpus the gates read, converted<br/>as far as the team has got]):::good
 
-    IN --> BRING --> EXTENT --> MULTIQ
-    MULTIQ -->|yes| OWN --> ADD --> CONV
-    MULTIQ -->|no| CONV
+    IN --> EXTENT --> CONV
     CONV --> HELD
     HELD -->|chapters remain| CONV
     HELD -->|all converted| OUT
@@ -36,38 +30,6 @@ flowchart TD
 
 ## Nodes
 
-### spe1-1-1 · bring the corpus in, in one audited pass
-
-> **As somebody with years of decisions in whatever shape they accumulated I want to enter the
-> method without hand-converting them first, so that the cost of trying it is a run rather than a
-> project.**
-
-#### Information
-
-| Information | IO | Description | Required | Provenance |
-|---|---|---|---|---|
-| spe1-1-1-inf1 | In | `existing_corpus` | yes | authored |
-| spe1-1-1-inf2 | Out | `migration` | yes | derived |
-| spe1-1-1-inf3 | Out | `subject.label` | yes | derived |
-
-#### User Requirements
-  * spe1-1-1-ur1 - the pass records what it changed, in the same shape as any other change report
-  * spe1-1-1-ur2 - the ids a corpus arrived with are kept, so entering costs nobody a re-minted
-    corpus
-  * spe1-1-1-ur3 - the pass is reversible, as spe6-2-6 holds
-
-#### System Requirements
-  * spe1-1-1-sr1 - the pass is bounded and reported: what it read, what it changed, and what it
-    could not
-
-#### Non-Functional Requirements
-  * spe1-1-1-nfr1 - the normal adopter is not a fresh repository
-
-#### Unknowns
-
-
----
-
 ### spe1-1-2 · state what the corpus is
 
 > **As somebody whose spec cites a neighbouring one I want my spec to say where the rest of the
@@ -78,7 +40,6 @@ flowchart TD
 
 | Information | IO | Description | Required | Provenance |
 |---|---|---|---|---|
-| spe1-1-2-inf1 | In | `migration` | yes | spe1-1-1 |
 | spe1-1-2-inf2 | Out | `conventions` | yes | authored |
 | spe1-1-2-inf3 | Out | `sibling_spec` | yes | authored |
 
@@ -102,69 +63,6 @@ flowchart TD
   * spe1-1-2-nfr1 - *defined nowhere* means nowhere after the siblings have been read
 
 #### Unknowns
-
-
----
-
-### spe1-1-3 · let each spec own its domain outright
-
-> **As somebody reading one of a project's several specs I want to know that nothing in it is
-> restated from another, so that I never have to work out which of two statements is current.**
-
-#### Information
-
-| Information | IO | Description | Required | Provenance |
-|---|---|---|---|---|
-| spe1-1-3-inf1 | In | `conventions` | yes | spe1-1-2 |
-| spe1-1-3-inf2 | Out | `spec` | yes | authored |
-
-#### User Requirements
-  * spe1-1-3-ur1 - no spec restates what another owns, and every cross-reference is a citation
-  * spe1-1-3-ur2 - where the work spans repositories, the spec splits per repository and the
-    contract is stated from both sides
-
-#### System Requirements
-  * spe1-1-3-sr1 - a name defined in two specs is reconciled as spe6-2-3-1-3 requires
-
-#### Non-Functional Requirements
-  * spe1-1-3-nfr1 - several specs are one truth by that rule, never by anybody remembering which
-    document is current
-
-#### Unknowns
-
-
----
-
-### spe1-1-4 · add to a spec without forking it
-
-> **As whoever maintains an extension I want its steps specified without forking the spec it
-> extends, so that the two cannot drift into disagreeing about anything.**
-
-#### Information
-
-| Information | IO | Description | Required | Provenance |
-|---|---|---|---|---|
-| spe1-1-4-inf1 | In | `spec` | yes | spe1-1-3 |
-| spe1-1-4-inf2 | Out | `spec.extends` | yes | authored |
-
-#### User Requirements
-  * spe1-1-4-ur1 - an extension declares the spec it builds on, and may contribute steps, unknowns
-    and flows of its own
-  * spe1-1-4-ur2 - an extension may not redefine, restate or contradict anything the base owns
-  * spe1-1-4-ur3 - a base stands on its own and works when no extension is present
-
-#### System Requirements
-  * spe1-1-4-sr1 - citation runs one way: an extension cites its base, and a base never cites an
-    extension
-  * spe1-1-4-sr2 - a base cannot enumerate what extends it
-
-#### Non-Functional Requirements
-  * spe1-1-4-nfr1 - stating the base once, completely, is what makes the two incapable of disagreeing
-
-#### Unknowns
-  * spe1-1-4-u1 - a base cannot rewrite citations held in an extension it does not know about, so a
-    renumber clean in the base silently breaks anything extending it; the candidate answer is that
-    publishing freezes ids, which makes renumbering a breaking change rather than a tidy-up
 
 
 ---
@@ -242,9 +140,6 @@ flowchart TD
 | Sibling spec | Another spec directory of the same corpus. Read for what it defines, never checked here. |
 | Corpus | Every spec directory whose flows exchange information — one body, whatever number of repositories it spans. |
 | Spec | One body of specification with a domain of its own. A project may carry several; none restates another. |
-| Extension | A spec that declares a base and adds to it. Additive only, never restating, and meaningless without the base it names. |
-| Base | The spec an extension builds on. Stands alone, and never cites what extends it. |
-| Migration | One audited, reported, reversible pass over a corpus that predates the method. |
 
 ---
 

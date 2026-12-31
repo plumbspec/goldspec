@@ -1183,7 +1183,7 @@ def test_with_no_main_flow_the_tree_starts_where_most_is_reached_and_says_so(tmp
 
 @pytest.mark.proves("spe1-1", depth="wiring")
 def test_a_chapter_sits_beneath_the_step_it_expands_not_a_sibling_that_links_it(tmp_path, capsys):
-    """`spe1-1-sr1` — found on goldspec's own spec, where `spe6-2` links `spe6-3` and printed it
+    """`spe1-1-sr1` — found on goldspec's own spec, where a chapter that links another printed it
     beneath itself. `ord0-aside` sorts first and links the chapter `ord2` draws; the chapter still
     reads beneath the main flow, because the main flow's step is what it expands."""
     main_flow = ORDERING.replace("## Nodes", "Aside: [ord0 · aside](ord0-aside.md).\n\n## Nodes")

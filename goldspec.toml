@@ -9,7 +9,7 @@
 # Our own habits. A project whose subjects read `REQ` or `sh` says so here and is checked the same.
 #
 # The corpus is one tree: spe is the main flow, and every other chapter expands one of its steps,
-# named for that step so a file name says where it sits (`spe6-2-3-1-…` expands `spe6-2-3-1`). One
+# named for that step so a file name says where it sits (`spe1-1-…` expands `spe1-1`). One
 # sigil, because there is one tree, and the sibling corpus owns another.
 namespace = "spe"
 # Every flow file's name carries its sigil and a hyphen; `legend.md` — the shared drawing legend,
