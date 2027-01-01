@@ -1390,3 +1390,111 @@ def test_drill_downs_are_read_in_the_order_their_parent_runs(tmp_path, capsys):
     assert main(["--tree", str(_write(tmp_path, tree))]) == 0
     assert [name for _, name in _tree_lines(capsys.readouterr().out)] == [
         "ord-take-an-order.md", "ord2-charge-it.md", "ord1-take-it.md"]
+
+
+# ---- new commands: list-nodes, size, validate, gates, diagram ------------------------------------
+
+def _write_spec(tmp_path, spec_dir_name="spec"):
+    """Write the test spec from the repo's own spec (whole project, including goldspec.toml)."""
+    import shutil
+    from pathlib import Path
+    dest = tmp_path
+    shutil.copytree(Path("."), dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".git", ".venv", ".pytest_cache", "build", ".local"))
+    return dest / "spec"
+
+
+@pytest.mark.proves("spe6-3-1", depth="wiring")
+def test_list_nodes_lists_all_nodes_with_sizing(tmp_path, capsys):
+    """`goldspec list-nodes` lists all nodes with token estimates and requirement counts."""
+    spec = _write_spec(tmp_path)
+    code = main(["list-nodes", "--spec", str(spec)])
+    out = capsys.readouterr().out
+    
+    assert code == 0, f"list-nodes failed: {out}"
+    import json
+    data = json.loads(out)
+    assert "nodes" in data
+    assert len(data["nodes"]) > 0
+    
+    # Check structure
+    for node in data["nodes"]:
+        assert "id" in node
+        assert "title" in node
+        assert "chapter" in node
+        assert "tokens" in node
+        assert "requirements" in node
+        assert "story_words" in node
+        assert "parent" in node
+        assert "children" in node
+        assert "complexity" not in node, "goldspec hands back facts, not a sizing verdict"
+    
+    # Known nodes should be present
+    node_ids = {n["id"] for n in data["nodes"]}
+    assert "spe1" in node_ids
+    assert "spe6-3-1" in node_ids
+    assert "spe1-1" in node_ids
+
+
+@pytest.mark.proves("spe6-3-1", depth="wiring")
+def test_size_shows_sizing_for_one_node(tmp_path, capsys):
+    """`goldspec size <id>` shows sizing for one node."""
+    spec = _write_spec(tmp_path)
+    code = main(["size", "spe6-3-1", "--spec", str(spec)])
+    out = capsys.readouterr().out
+    
+    assert code == 0, f"size failed: {out}"
+    import json
+    data = json.loads(out)
+    assert data["id"] == "spe6-3-1"
+    assert "title" in data
+    assert "tokens" in data
+    assert "requirements" in data
+    assert "story_words" in data
+    assert "complexity" not in data, "goldspec hands back facts, not a sizing verdict"
+    assert data["tokens"] > 0
+    assert data["requirements"] > 0
+
+
+@pytest.mark.proves("spe6-3-1", depth="wiring")
+def test_validate_returns_pass_for_clean_node(tmp_path, capsys):
+    """`goldspec validate <id>` returns PASS for a clean node."""
+    spec = _write_spec(tmp_path)
+    code = main(["validate", "spe6-3-1", "--spec", str(spec)])
+    out = capsys.readouterr().out
+    
+    assert code == 0, f"validate failed: {out}"
+    import json
+    data = json.loads(out)
+    assert data["id"] == "spe6-3-1"
+    assert data["ok"] is True
+    assert data["faults"] == []
+
+
+@pytest.mark.proves("spe6-3-1", depth="wiring")
+def test_gates_runs_full_spec_gate_report(tmp_path, capsys):
+    """`goldspec gates` runs the full spec-gate report over the whole directory."""
+    spec = _write_spec(tmp_path)
+    code = main(["gates", "--spec", str(spec)])
+    captured = capsys.readouterr()
+    out, err = captured.out, captured.err
+
+    assert code == 0, f"gates failed: {out} {err}"
+    assert "fault(s) in" in out
+    # Notes should be on stderr
+    assert "conventions from" in err
+
+
+@pytest.mark.proves("spe6-3-1", depth="wiring")
+def test_diagram_extracts_mermaid_for_node(tmp_path, capsys):
+    """`goldspec diagram <id>` extracts the diagram for a node's chapter."""
+    spec = _write_spec(tmp_path)
+    code = main(["diagram", "spe6-3-1", "--spec", str(spec)])
+    out = capsys.readouterr().out
+    
+    assert code == 0, f"diagram failed: {out}"
+    import json
+    data = json.loads(out)
+    assert data["node_id"] == "spe6-3-1"
+    assert "chapter" in data
+    assert "diagram" in data
+    assert "flowchart" in data["diagram"] or "flowchart" in data["diagram"].lower()

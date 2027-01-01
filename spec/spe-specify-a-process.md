@@ -28,6 +28,7 @@ flowchart TD
     ALTQ{a flow proposed<br/>in place of this one?}:::question
     ALT[[<b>spe6-1</b> · gate a proposed flow<br/>▸ drills down]]:::subroutine
     VIE[[<b>spe6-3</b> · answer an audience<br/>▸ drills down]]:::subroutine
+    SEAM[<b>spe8</b> · seam between MCP and CLI interfaces]]:::process
 
     OUT([<b>END</b> · a chapter a person reads, a gate holds,<br/>and an audience is answered from]):::good
 
@@ -40,7 +41,7 @@ flowchart TD
     GATE -->|faults| STORY
     GATE -->|clean| STAMP --> ALTQ
     ALTQ -->|yes| ALT --> DRAW
-    ALTQ -->|no| VIE --> OUT
+    ALTQ -->|no| VIE --> SEAM --> OUT
 
     classDef terminal fill:#eef0ee,stroke:#52514e,color:#0b0b0b;
     classDef process fill:#e9eef5,stroke:#2a78d6,color:#0b0b0b;
@@ -517,6 +518,44 @@ flowchart TD
 #### Unknowns
 
 
+---
+
+### spe8 · seam between MCP and CLI interfaces
+
+> **As a developer using both MCP and CLI, I want both interfaces to call the same underlying API so that functionality is not duplicated and both interfaces can be extended for AI agent needs.**
+
+#### Information
+
+| Information | IO | Description | Required | Provenance |
+|---|---|---|---|---|
+| spe8-inf1 | In | `config` | yes | parent |
+| spe8-inf2 | In | `annotation` | yes | parent |
+| spe8-inf3 | In | `working_tree` | yes | parent |
+| spe8-inf4 | Out | `api_interface` | yes | derived |
+| spe8-inf5 | Out | `mcp_client` | yes | derived |
+| spe8-inf6 | Out | `cli_client` | yes | derived |
+| spe8-inf7 | Out | `shared_api` | yes | derived |
+
+#### User Requirements
+  * spe8-ur1 - the MCP interface and CLI interface must call the same underlying API functions
+  * spe8-ur2 - the API layer must expose all core functionality (board, story, etc.) that both interfaces need
+  * spe8-ur3 - the API layer must be thin, with CLI and MCP as thin wrappers that call into it
+  * spe8-ur4 - the API layer must be versioned and backward compatible
+
+#### System Requirements
+  * spe8-sr1 - the API layer must be accessible via both MCP and CLI interfaces
+  * spe8-sr2 - the API layer must not duplicate functionality between the two interfaces
+  * spe8-sr3 - the API layer must be tested independently of both MCP and CLI interfaces
+
+#### Non-Functional Requirements
+  * spe8-nfr1 - the API layer must be thin and not add significant overhead
+  * spe8-nfr2 - the API layer must not break existing functionality when added
+  * spe8-nfr3 - the API layer must be versioned and backward compatible
+
+#### Unknowns
+  * spe8-u1 - what the exact API surface should be is undecided
+  * spe8-u2 - how to version the API layer is undecided
+
 ## Glossary
 
 | Term | Meaning |
@@ -535,6 +574,41 @@ flowchart TD
 | Open unknown | Something nobody has decided, with what would settle it, hanging off the step it affects. |
 | Technical definition | A document behind a step carrying types, keys and formats, so a chapter stays in the language of the work. |
 | Fault | What a gate found. Names the file, the id, and what to do about it. |
+
+### spe8 · seam between MCP and CLI interfaces
+
+> **As a developer using both MCP and CLI, I want both interfaces to call the same underlying API so that functionality is not duplicated and both interfaces can be extended for AI agent needs.**
+
+#### Information
+
+| Information | IO | Description | Required | Provenance |
+|---|---|---|---|---|
+| spe8-inf1 | In | `config` | yes | parent |
+| spe8-inf2 | In | `annotation` | yes | parent |
+| spe8-inf3 | In | `working_tree` | yes | parent |
+| spe8-inf4 | Out | `api_interface` | yes | derived |
+| spe8-inf5 | Out | `mcp_client` | yes | derived |
+| spe8-inf6 | Out | `cli_client` | yes | derived |
+| spe8-inf7 | Out | `shared_api` | yes | derived |
+
+#### User Requirements
+  * spe8-ur1 - both interfaces call the exact same underlying API functions
+  * spe8-ur2 - the API layer must expose all core functionality (board, story, etc.) that both interfaces need
+  * spe8-ur3 - the API layer must be thin, with CLI and MCP as thin wrappers that call into it
+  * spe8-ur4 - the API layer must be versioned and backward compatible
+
+#### System Requirements
+  * spe8-sr1 - both MCP and CLI resolve their requests through one API module, never two copies of one capability
+  * spe8-sr2 - the API layer is testable independently of both interfaces, and each interface is tested as an implementation of it
+  * spe8-sr3 - a capability the MCP interface serves is served by the CLI and vice versa through the same API, never through a second implementation
+
+#### Non-Functional Requirements
+  * spe8-nfr1 - the API layer adds no second source of truth: a fault the command reports and a fault the agent is handed are the same fault, derived once
+  * spe8-nfr2 - the API layer costs nothing the interfaces do not already pay: no extra run is made to serve either interface
+
+#### Unknowns
+  * spe8-u1 - whether the API layer is a module in its own namespace or one function per capability is undecided
+  * spe8-u2 - how to version the API layer is undecided
 
 ---
 

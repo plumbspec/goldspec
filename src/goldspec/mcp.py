@@ -31,6 +31,10 @@ from __future__ import annotations
 from pathlib import Path
 
 from goldspec import __version__
+from goldspec.api import (
+    check_spec, show_spec, list_chapters, list_nodes, size, validate, mermaid,
+    SpecNotFound, ConfigError,
+)
 from goldspec.mcpwire import Tool, stdio
 
 INSTRUCTIONS = (
@@ -62,7 +66,11 @@ def _cannot(arguments: dict, why: Exception) -> str:
 
     if isinstance(why, NoSpecFound):
         return (f"no {CONFIG_NAME} in {why.here} or {why.beneath}, and no spec directory there")
-    return str(why)
+    # Handle API layer's SpecNotFound which wraps the message
+    msg = str(why)
+    if CONFIG_NAME not in msg:
+        msg = f"{CONFIG_NAME} — {msg}"
+    return msg
 
 
 def _holds_spec(folder: Path) -> bool:
@@ -77,13 +85,15 @@ def _gates(arguments: dict) -> tuple[str, bool]:
     from goldspec.project import NoSpecFound, SpecNotThere
 
     try:
-        project = _project(arguments, siblings=arguments.get("siblings", []))
-    except (NoSpecFound, SpecNotThere, ConfigError) as cannot:
+        result = check_spec(
+            arguments.get("spec"),
+            siblings=arguments.get("siblings", []),
+        )
+    except (SpecNotFound, ConfigError) as cannot:
         named = arguments.get("spec", "this project's spec")
         return f"goldspec could not check {named}: {_cannot(arguments, cannot)}", True
-    checked = project.check()
-    read = "\n".join(f"goldspec: {note}" for note in checked.notes() if note.strip())
-    return "\n".join(checked.lines()) + f"\n\nWhat the run read, and saw:\n{read}", False
+    read = "\n".join(f"goldspec: {note}" for note in result.notes if note.strip())
+    return result.text + f"\n\nWhat the run read, and saw:\n{read}", False
 
 
 def _show(arguments: dict) -> tuple[str, bool]:
@@ -93,17 +103,21 @@ def _show(arguments: dict) -> tuple[str, bool]:
 
     asked = [arguments["id"]] if arguments.get("id") else []
     ids = [*asked, *arguments.get("ids", [])]
+
     try:
-        project = _project(arguments, typed=False)
-    except (NoSpecFound, SpecNotThere, ConfigError) as cannot:
+        result = show_spec(
+            arguments.get("spec"),
+            ids if ids else None,
+        )
+    except (SpecNotFound, ConfigError) as cannot:
         return _cannot(arguments, cannot), True
-    shown = project.show(ids)
-    if shown.text:
+    shown = result.text
+    if shown:
         # Several ids and one named nothing: the others were answered, and the one that was not is said
         # in its place, so what was found is a result and not an error.
-        return shown.text.rstrip(), False
-    if shown.missing:
-        return f"goldspec: {nothing_named(shown.missing[0])}", True
+        return shown.rstrip(), False
+    if result.missing:
+        return f"goldspec: {nothing_named(result.missing[0])}", True
     return "", False
 
 
@@ -113,11 +127,76 @@ def _chapters(arguments: dict) -> tuple[str, bool]:
 
     try:
         # As `goldspec --tree` does: only a check falls back to a `spec/` holding no conventions file.
-        project = _project(arguments, guess=False)
-    except (NoSpecFound, SpecNotThere, ConfigError) as cannot:
+        result = list_chapters(arguments.get("spec"))
+    except (SpecNotFound, ConfigError) as cannot:
         how = "" if "spec" in arguments else " Call again with `spec` naming the directory."
         return f"goldspec could not read {arguments.get('spec', 'this project')}: {_cannot(arguments, cannot)}{how}", True
-    return project.tree().rstrip(), False
+    return result.text.rstrip(), False
+
+
+def _list_nodes(arguments: dict) -> tuple[str, bool]:
+    from json import dumps
+    try:
+        result = list_nodes(arguments.get("spec"))
+        return dumps(result.as_json(), indent=2), False
+    except (SpecNotFound, ConfigError) as cannot:
+        return _cannot(arguments, cannot), True
+    except Exception as e:
+        import traceback
+        return f"goldspec: {traceback.format_exc()}", True
+
+
+def _size(arguments: dict) -> tuple[str, bool]:
+    from json import dumps
+    try:
+        node_id = arguments.get("id", "")
+        result = size(arguments.get("spec"), node_id)
+        return dumps({
+            "id": result.id,
+            "title": result.title,
+            "tokens": result.tokens,
+            "requirements": result.requirements,
+            "story_words": result.story_words,
+        }, indent=2), False
+    except (SpecNotFound, ConfigError) as cannot:
+        return _cannot(arguments, cannot), True
+    except Exception as e:
+        import traceback
+        return f"goldspec: {traceback.format_exc()}", True
+
+
+def _validate(arguments: dict) -> tuple[str, bool]:
+    from json import dumps
+    try:
+        node_id = arguments.get("id", "")
+        result = validate(arguments.get("spec"), node_id)
+        return dumps({
+            "id": result.id,
+            "ok": result.ok,
+            "faults": result.faults,
+        }, indent=2), False
+    except (SpecNotFound, ConfigError) as cannot:
+        return _cannot(arguments, cannot), True
+    except Exception as e:
+        import traceback
+        return f"goldspec: {traceback.format_exc()}", True
+
+
+def _diagram(arguments: dict) -> tuple[str, bool]:
+    from json import dumps
+    try:
+        node_id = arguments.get("id", "")
+        result = mermaid(arguments.get("spec"), node_id)
+        return dumps({
+            "node_id": result.node_id,
+            "chapter": result.chapter,
+            "diagram": result.diagram,
+        }, indent=2), False
+    except (SpecNotFound, ConfigError) as cannot:
+        return _cannot(arguments, cannot), True
+    except Exception as e:
+        import traceback
+        return f"goldspec: {traceback.format_exc()}", True
 
 
 TOOLS = [
@@ -160,6 +239,35 @@ TOOLS = [
                        "description": "omit unless this spec uses names another spec defines; "
                                       "then that spec's directories, read and not checked"}},
          [], _gates),
+    Tool("list-nodes", "List all nodes with facts to size from",
+         "Recursively list all nodes in the spec with token estimates and requirement counts in machine-readable JSON; each node includes its id, title, chapter, token estimate, requirement count, and story word count. Writes nothing.",
+         {"spec": {"type": "string",
+                   "description": "omit to list this project's spec; give a directory only to "
+                                  "list a different one"},
+                  "ids": {"type": "array", "items": {"type": "string"},
+                        "description": "omit unless specific node IDs are wanted: each is listed in the order given"}},
+         [], _list_nodes),
+    Tool("size", "Show sizing for one node",
+         "Show token count, requirement count, and story word count for one node. Writes nothing.",
+         {"id": {"type": "string", "description": "omit unless a node id is given"},
+          "spec": {"type": "string",
+                   "description": "omit to size this project's spec node; give a directory only to "
+                                "size a different one"}},
+         [], _size),
+    Tool("validate", "Validate one node using the spec gates",
+         "Run goldspec's internal node-shape validator for one node and return PASS/FAIL with details. Writes nothing.",
+         {"id": {"type": "string", "description": "omit unless a node id is given"},
+          "spec": {"type": "string",
+                   "description": "omit to validate this project's spec node; give a directory only to "
+                                "validate a different one"}},
+         [], _validate),
+    Tool("diagram", "Extract the diagram for a node's chapter",
+         "Extract the diagram for a node's chapter; neighbour references live inside the chapter markdown's diagram block, not in goldspec show output. Writes nothing.",
+         {"id": {"type": "string", "description": "omit unless a node id is given"},
+          "spec": {"type": "string",
+                   "description": "omit to get diagram from this project's spec; give a directory only to "
+                                "get diagram from a different one"}},
+         [], _diagram),
 ]
 
 

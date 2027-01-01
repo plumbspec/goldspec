@@ -12,6 +12,7 @@ import argparse
 import sys
 
 from goldspec import __version__
+from goldspec.api import SpecNotFound
 from goldspec.conventions import CONFIG_NAME, ConfigError
 from goldspec.project import NoSpecFound, Project, SpecNotThere
 
@@ -52,19 +53,180 @@ def _show(argv: list[str]) -> int:
     return 0
 
 
+def _list_nodes(argv: list[str]) -> int:
+    """`goldspec list-nodes [--spec DIR]` — recursively list all node ids with token estimates and requirement counts."""
+    from goldspec.api import list_nodes
+    parser = argparse.ArgumentParser(
+        prog="goldspec list-nodes",
+        description="List all nodes in the spec with the facts a consumer sizes them from.",
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--spec", metavar="DIR",
+                        help=f"the spec directory (default: found by its {CONFIG_NAME}, here or in spec/)")
+    args = parser.parse_args(argv)
+    try:
+        result = list_nodes(spec_dir=args.spec)
+        import json
+        print(json.dumps(result.as_json(), indent=2))
+        return 0
+    except (SpecNotFound, ConfigError) as e:
+        print(f"goldspec: {e}", file=sys.stderr)
+        return 2
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return 1
+
+
+def _size(argv: list[str]) -> int:
+    """`goldspec size <id> [--spec DIR]` — token count, requirement count, story word count for one node."""
+    from goldspec.api import size
+    parser = argparse.ArgumentParser(
+        prog="goldspec size",
+        description="Show the facts a consumer sizes one node from.",
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("id", help="node id to size")
+    parser.add_argument("--spec", metavar="DIR",
+                        help=f"the spec directory (default: found by its {CONFIG_NAME}, here or in spec/)")
+    args = parser.parse_args(argv)
+    try:
+        result = size(spec_dir=args.spec, node_id=args.id)
+        import json
+        print(json.dumps({
+            "id": result.id,
+            "title": result.title,
+            "tokens": result.tokens,
+            "requirements": result.requirements,
+            "story_words": result.story_words,
+        }, indent=2))
+        return 0
+    except (SpecNotFound, ConfigError) as e:
+        print(f"goldspec: {e}", file=sys.stderr)
+        return 2
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return 1
+
+
+def _validate(argv: list[str]) -> int:
+    """`goldspec validate <id> [--spec DIR]` — run goldspec's internal node-shape validator, return PASS/FAIL with details."""
+    from goldspec.api import validate
+    parser = argparse.ArgumentParser(
+        prog="goldspec validate",
+        description="Validate one node using the spec gates.",
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("id", help="node id to validate")
+    parser.add_argument("--spec", metavar="DIR",
+                        help=f"the spec directory (default: found by its {CONFIG_NAME}, here or in spec/)")
+    args = parser.parse_args(argv)
+    try:
+        result = validate(spec_dir=args.spec, node_id=args.id)
+        import json
+        print(json.dumps({
+            "id": result.id,
+            "ok": result.ok,
+            "faults": result.faults,
+        }, indent=2))
+        return 0
+    except (SpecNotFound, ConfigError) as e:
+        print(f"goldspec: {e}", file=sys.stderr)
+        return 2
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return 1
+
+
+def _diagram(argv: list[str]) -> int:
+    """`goldspec diagram <id> [--spec DIR]` — extract the diagram for a node's chapter."""
+    from goldspec.api import mermaid
+    parser = argparse.ArgumentParser(
+        prog="goldspec diagram",
+        description="Extract diagram for a node's chapter.",
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("id", help="node id to get diagram for")
+    parser.add_argument("--spec", metavar="DIR",
+                        help=f"the spec directory (default: found by its {CONFIG_NAME}, here or in spec/)")
+    args = parser.parse_args(argv)
+    try:
+        result = mermaid(spec_dir=args.spec, node_id=args.id)
+        import json
+        print(json.dumps({
+            "node_id": result.node_id,
+            "chapter": result.chapter,
+            "diagram": result.diagram,
+        }, indent=2))
+        return 0
+    except (SpecNotFound, ConfigError) as e:
+        print(f"goldspec: {e}", file=sys.stderr)
+        return 2
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return 1
+
+
+def _gates(argv: list[str]) -> int:
+    """`goldspec gates [--spec DIR]` — run the full spec-gate report over the whole directory."""
+    from goldspec.api import check_spec
+    parser = argparse.ArgumentParser(
+        prog="goldspec gates",
+        description="Run the spec gates over a spec directory.",
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--spec", metavar="DIR",
+                        help=f"the spec directory (default: found by its {CONFIG_NAME}, here or in spec/)")
+    parser.add_argument("--sibling", action="append", default=[], metavar="DIR",
+                        help="another spec directory of the same corpus")
+    args = parser.parse_args(argv)
+    try:
+        result = check_spec(spec_dir=args.spec, siblings=args.sibling)
+        for line in result.text.splitlines():
+            print(line)
+        if result.notes:
+            for note in result.notes:
+                if note.strip():
+                    print(f"goldspec: {note}", file=sys.stderr)
+        return 1 if result.problems else 0
+    except (SpecNotFound, ConfigError) as e:
+        print(f"goldspec: {e}", file=sys.stderr)
+        return 2
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return 1
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+
+    # Route subcommands
     if argv[:1] == ["show"]:
         return _show(argv[1:])
+    if argv[:1] == ["list-nodes"]:
+        return _list_nodes(argv[1:])
+    if argv[:1] == ["size"]:
+        return _size(argv[1:])
+    if argv[:1] == ["validate"]:
+        return _validate(argv[1:])
+    if argv[:1] == ["diagram"]:
+        return _diagram(argv[1:])
+    if argv[:1] == ["gates"]:
+        return _gates(argv[1:])
+
     parser = argparse.ArgumentParser(prog="goldspec", description=__doc__.splitlines()[0],
                                      epilog="goldspec show [ID] [--spec DIR] prints one part of "
                                             "the spec by id: a step, a requirement or a chapter's "
-                                            "step titles.",
+                                            "step titles.\n"
+                                            "goldspec list-nodes [--spec DIR] lists all nodes with sizing.\n"
+                                            "goldspec size <id> [--spec DIR] shows sizing for one node.\n"
+                                            "goldspec validate <id> [--spec DIR] validates one node.\n"
+                                            "goldspec diagram <id> [--spec DIR] extracts the diagram for a node's chapter.\n"
+                                            "goldspec gates [--spec DIR] runs the full spec-gate report over the whole directory.",
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--version", action="version", version=f"goldspec {__version__}")
     parser.add_argument("spec", nargs="?",
                         help=f"the spec directory (default: found by its {CONFIG_NAME}, here or "
-                             "in spec/; a check with no such file reads spec/)")
+                              "in spec/; a check with no such file reads spec/)")
     parser.add_argument(
         "--sibling", action="append", default=[], metavar="DIR",
         help="another spec directory of the same corpus, read for the elements it defines and not "

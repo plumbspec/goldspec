@@ -2,6 +2,16 @@
 
 What each release gives you, and what to change to take it.
 
+## Unreleased — the commands that hand a spec's facts back
+
+- `goldspec list-nodes --spec DIR` recursively lists every node with token estimates and requirement counts as a machine-readable JSON tree, each node carrying its parent and children.
+- `goldspec size <id> --spec DIR` returns one node's token count, requirement count and story word count.
+- `goldspec validate <id> --spec DIR` runs the gates' node-shape checks for one node — the node's own faults and the faults of the chapter holding it — and answers PASS/FAIL with details.
+- `goldspec gates --spec DIR` runs the full gate report over the whole directory, the command `goldspec` already is, as a named subcommand.
+- `goldspec diagram <id> --spec DIR` extracts the diagram of the chapter a node sits in, so its neighbour references need no chapter read.
+- The same commands are served to an agent as the MCP tools `list-nodes`, `size`, `validate`, `gates` and `diagram`.
+- goldspec hands back the facts — counts, words, tokens, the diagram, the faults — and no sizing verdict: classifying them is the consumer's job.
+
 ## Unreleased — `goldspec show` answers an information row and a glossary term
 
 `goldspec show ord2-inf1` prints the row as the step states it: its direction, what it names, whether it is required and where it comes

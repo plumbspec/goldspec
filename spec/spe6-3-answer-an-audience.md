@@ -65,6 +65,20 @@ flowchart TD
   * spe6-3-1-sr01 - `goldspec show ID`, and the `show` agent tool, answer a step id, a requirement or
     unknown id, an information row id, a decision or parameter id, a glossary term, or a chapter;
     with none, the chapters in reading order
+  * spe6-3-1-sr12 - `goldspec list-nodes --spec <dir>` recursively lists all nodes with token
+    estimates and requirement counts in machine-readable JSON; each node includes its id, title,
+    chapter, token estimate, requirement count, and story word count; goldspec hands back the
+    facts, not a sizing verdict, and classifying them is the consumer's job
+  * spe6-3-1-sr13 - `goldspec size <id> --spec <dir>` returns token count, requirement count,
+    and story word count for one node
+  * spe6-3-1-sr14 - `goldspec validate <id> --spec <dir>` runs goldspec's internal node-shape
+    validator and returns PASS/FAIL with details; thicker than the local marker check
+  * spe6-3-1-sr15 - `goldspec gates --spec <dir>` runs the full spec-gate report over the whole
+    directory after changes, useful before committing; exists as library function but heavy,
+    lightweight per-node gate preferred
+  * spe6-3-1-sr16 - `goldspec diagram <id> --spec <dir>` extracts the mermaid diagram for a
+    node's chapter, neighbour references live inside the chapter markdown mermaid block, not in
+    `goldspec show` output
   * spe6-3-1-sr02 - a part is compact plain text unless another form is asked for
   * spe6-3-1-sr03 - a part stays within a stated size, and whatever is left out for it is said, with
     the command that fetches it

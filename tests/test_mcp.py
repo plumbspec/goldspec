@@ -55,7 +55,7 @@ def test_a_client_of_either_era_is_served(monkeypatch):
     answers = _serve(monkeypatch, _request(1, "server/discover"), _request(2, "tools/list"))
     assert MODERN in answers[1]["result"]["supportedVersions"]
     assert answers[1]["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["name"] == "goldspec"
-    assert [t["name"] for t in answers[2]["result"]["tools"]] == ["chapters", "show", "gates"]
+    assert [t["name"] for t in answers[2]["result"]["tools"]] == ["chapters", "show", "gates", "list-nodes", "size", "validate", "diagram"]
     assert all("Writes nothing" in t["description"] for t in answers[2]["result"]["tools"])
 
     answers = _serve(monkeypatch,
@@ -65,7 +65,7 @@ def test_a_client_of_either_era_is_served(monkeypatch):
                      {"jsonrpc": "2.0", "method": "notifications/initialized"},
                      {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
     assert answers[1]["result"]["protocolVersion"] == LEGACY
-    assert [t["name"] for t in answers[2]["result"]["tools"]] == ["chapters", "show", "gates"]
+    assert [t["name"] for t in answers[2]["result"]["tools"]] == ["chapters", "show", "gates", "list-nodes", "size", "validate", "diagram"]
 
     refused = _serve(monkeypatch, _request(1, "tools/list", version="1900-01-01"))[1]["error"]
     assert refused["code"] == -32022 and MODERN in refused["data"]["supported"]
@@ -348,3 +348,54 @@ def test_the_gates_check_the_spec_of_the_folder_the_client_has_open(monkeypatch,
     assert answers[1]["result"]["isError"] is False, told
     assert f"Serving {REPO}" in told.splitlines()[0], told[:300]
     assert told.splitlines()[1].startswith("0 fault(s) in spec"), told[:500]
+
+
+@pytest.mark.proves("spe6-3-1", depth="wiring")
+def test_list_nodes_tool_lists_nodes_through_mcp(monkeypatch):
+    monkeypatch.chdir(REPO)
+    answers = _serve(monkeypatch, _request(1, "tools/call", {"name": "list-nodes", "arguments": {}}))
+    assert answers[1]["result"]["isError"] is False
+    handed = _text(answers[1])
+    import json
+    data = json.loads(handed)
+    assert "nodes" in data
+    assert len(data["nodes"]) > 0
+
+
+@pytest.mark.proves("spe6-3-1", depth="wiring")
+def test_size_tool_returns_node_facts_through_mcp(monkeypatch):
+    monkeypatch.chdir(REPO)
+    answers = _serve(monkeypatch, _request(1, "tools/call", {"name": "size", "arguments": {"id": "spe6-3-1"}}))
+    assert answers[1]["result"]["isError"] is False
+    handed = _text(answers[1])
+    import json
+    data = json.loads(handed)
+    assert "id" in data and "title" in data and "tokens" in data and "requirements" in data and "story_words" in data
+    assert "complexity" not in data, "goldspec hands back facts, not a sizing verdict"
+    assert data["id"] == "spe6-3-1"
+
+
+@pytest.mark.proves("spe6-3-1", depth="wiring")
+def test_validate_tool_returns_pass_for_clean_node_through_mcp(monkeypatch):
+    monkeypatch.chdir(REPO)
+    answers = _serve(monkeypatch, _request(1, "tools/call", {"name": "validate", "arguments": {"id": "spe6-3-1"}}))
+    assert answers[1]["result"]["isError"] is False
+    handed = _text(answers[1])
+    import json
+    data = json.loads(handed)
+    assert data["id"] == "spe6-3-1"
+    assert data["ok"] is True
+    assert data["faults"] == []
+
+
+@pytest.mark.proves("spe6-3-1", depth="wiring")
+def test_diagram_tool_returns_mermaid_diagram_through_mcp(monkeypatch):
+    monkeypatch.chdir(REPO)
+    answers = _serve(monkeypatch, _request(1, "tools/call", {"name": "diagram", "arguments": {"id": "spe6-3-1"}}))
+    assert answers[1]["result"]["isError"] is False
+    handed = _text(answers[1])
+    import json
+    data = json.loads(handed)
+    assert data["node_id"] == "spe6-3-1"
+    assert data["chapter"] == "spe6-3-answer-an-audience.md"
+    assert "flowchart" in data["diagram"] or "classDef" in data["diagram"]
