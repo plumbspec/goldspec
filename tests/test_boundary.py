@@ -55,7 +55,11 @@ def test_nothing_here_imports_the_tool():
 #:
 #: The list is asserted by equality rather than by membership, so a new export fails here and is
 #: added deliberately or not at all. Adding one means answering the question above in a sentence.
-GATE_ENTRY_POINTS = ["check_spec_directory", "conventions_for", "find_config"]
+#:
+#: The four readers (`spe8-sr4`, `sr5`) are on the gate's side too: a program calls them **about** text
+#: or a file it holds, and none is reachable from a chapter.
+GATE_ENTRY_POINTS = ["check_spec_directory", "conventions_for", "find_config",
+                     "diagram_faults", "read_chapter", "read_diagram", "requirement_id"]
 
 
 def test_a_spec_needs_no_vocabulary_to_import():

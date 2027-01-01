@@ -37,6 +37,9 @@ from goldspec.conventions import (
     conventions_for,
     find_config,
 )
+from goldspec.diagram import Diagram, Fault
+from goldspec.nodes import Chapter
+from goldspec.reading import diagram_faults, read_chapter, read_diagram, requirement_id
 from goldspec.specgate import Report, check_spec_directory
 
 # `conventions_for` is exported because it is the point: the command calls it, and a project holding
@@ -55,4 +58,11 @@ __all__ = [
     "find_config",
     "Report",
     "check_spec_directory",
+    "Chapter",
+    "Diagram",
+    "Fault",
+    "diagram_faults",
+    "read_chapter",
+    "read_diagram",
+    "requirement_id",
 ]

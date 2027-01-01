@@ -2,15 +2,41 @@
 
 What each release gives you, and what to change to take it.
 
-## Unreleased — the commands that hand a spec's facts back
+## Unreleased — ask goldspec about a diagram, a line or a chapter from your own program
 
-- `goldspec list-nodes --spec DIR` recursively lists every node with token estimates and requirement counts as a machine-readable JSON tree, each node carrying its parent and children.
-- `goldspec size <id> --spec DIR` returns one node's token count, requirement count and story word count.
-- `goldspec validate <id> --spec DIR` runs the gates' node-shape checks for one node — the node's own faults and the faults of the chapter holding it — and answers PASS/FAIL with details.
-- `goldspec gates --spec DIR` runs the full gate report over the whole directory, the command `goldspec` already is, as a named subcommand.
-- `goldspec diagram <id> --spec DIR` extracts the diagram of the chapter a node sits in, so its neighbour references need no chapter read.
-- The same commands are served to an agent as the MCP tools `list-nodes`, `size`, `validate`, `gates` and `diagram`.
-- goldspec hands back the facts — counts, words, tokens, the diagram, the faults — and no sizing verdict: classifying them is the consumer's job.
+```python
+from goldspec import read_diagram, diagram_faults, requirement_id, read_chapter
+
+flow = read_diagram(text)          # a bare flowchart, or Markdown holding one
+flow.nodes, flow.edges             # what is drawn, and the arrows
+flow.terminals(), flow.hanging()   # starts and ends; what hangs off the flow
+diagram_faults(text)               # [Fault(line, message, code)]
+requirement_id("  * ch1-1-ur1 - what it requires")   # "ch1-1-ur1", or None
+read_chapter("spec/ord-take-an-order.md").nodes      # its steps
+```
+
+Use these in place of your own patterns and of `goldspec.nodes.read`. `diagram_faults` reports what goldspec's gates report, which is less than a Mermaid parser checks.
+
+**Arrows that were read wrongly or not at all.** `A --> B` at the start of a line, and `flowchart LR; A-->B`, drew nothing; `A-->B; C-->D` was read as an arrow from `B` to `D`. All three are now read as written. `A & B --> C` drew nothing and said nothing; it is now a fault naming the line, so a chapter that used it gets a new fault: draw one arrow to a line.
+
+## Unreleased — one name for each thing you can ask, from the shell or through an agent
+
+| You want | Command | Agent tool |
+|---|---|---|
+| the chapters in reading order | `goldspec tree` | `chapters` |
+| the content of ids: `goldspec show ord1 ord1-ur1` | `goldspec show ID...` | `show` with `ids` |
+| each step's size and where it sits: `goldspec steps ord2` | `goldspec steps [ID...]` | `steps` |
+| the flow a step or chapter draws: `goldspec diagram ord2` | `goldspec diagram [ID]` | `diagram` |
+| the faults, all or one id's: `goldspec check --only ord1` | `goldspec check [DIR]` | `gates`, with `id` |
+
+- `goldspec show --source ord1` prints the step's Markdown as written, with its file and first and last line; add `--json` to write it back from a program. The `show` tool takes `source: true`.
+- Wherever a spec directory is named, its `goldspec.toml` can be: `goldspec services/review/goldspec.toml`.
+- Every verb takes the spec as `--spec DIR`; `check` and `tree` also take it as `goldspec check spec`.
+- A command exits `0` when it answered and found nothing wrong, `1` for faults or an id the spec does not have, `2` when there is no spec to read.
+- `steps` gives facts to size work from and no verdict. A step's token estimate covers its whole block. `--json` gives the same as JSON.
+- `check --only` runs every gate and prints the faults naming the id, or naming an id written in the step that nothing declares, then the count of the others.
+- `goldspec spec`, `--tree` and `--mcp` work as before. A spec directory named like a verb is written as a path: `goldspec ./tree`.
+- **To change:** the `show` tool takes `ids`, a list; replace `{"id": "ord1"}` with `{"ids": ["ord1"]}`.
 
 ## Unreleased — `goldspec show` answers an information row and a glossary term
 

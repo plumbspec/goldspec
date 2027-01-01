@@ -14,6 +14,7 @@ hands it whole (`spe6-3-1-sr05`).
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from pathlib import Path
 
 from goldspec import nodes
@@ -310,6 +311,50 @@ def _part(corpus: _Lookup, ident: str | None) -> str:
 def show(spec: Path, conv: Conventions, ident: str | None) -> str:
     """The part named, or the chapters in reading order for none. Raises :class:`NothingNamed`."""
     return _part(_Lookup(spec, conv), ident)
+
+
+@dataclass(frozen=True)
+class Source:
+    """One id's lines: ``start`` to ``end`` of ``file``, counted from 1 and both included."""
+
+    id: str
+    file: str
+    start: int
+    end: int
+    source: str
+
+
+def _spans(corpus: _Lookup, ident: str) -> list:
+    """``(chapter, first, last)`` for what ``ident`` names, in the order :func:`_part` answers."""
+    if (step := corpus.step(ident)):
+        return [(step[0], *step[1].span)]
+    if (req := corpus.requirement(ident)):
+        return [(req[0], req[2].line, req[2].last or req[2].line)]
+    if (row := corpus.row(ident)):
+        first, last = row[1].span
+        lines = row[0].text.split("\n")
+        line = next(n for n in range(first, last + 1) if lines[n - 1].startswith(f"| {ident} |"))
+        return [(row[0], line, line)]
+    if (chapter := corpus.kinded(ident)):
+        paragraph = chapter.document.declaring(ident)
+        return [(chapter, paragraph.line, paragraph.last())]
+    if (chapter := corpus.chapter(ident)):
+        return [(chapter, 1, len(chapter.text.rstrip("\n").split("\n")))]
+    return [(chapter, line, line) for chapter, _, _, line in corpus.terms(ident)]
+
+
+def sources(spec: Path, conv: Conventions, idents: list[str]) -> tuple[list, list]:
+    """Each id's :class:`Source`, in the order asked, and the ids that named nothing."""
+    corpus = _Lookup(spec, conv)
+    found, missing = [], []
+    for ident in idents:
+        spans = _spans(corpus, ident)
+        if not spans:
+            missing.append(ident)
+        for chapter, first, last in spans:
+            text = "\n".join(chapter.text.split("\n")[first - 1:last])
+            found.append(Source(ident, str(chapter.path), first, last, text))
+    return found, missing
 
 
 def show_all(spec: Path, conv: Conventions, idents: list[str]) -> tuple[str, list[str]]:

@@ -74,7 +74,7 @@ With no `SPEC_DIR`, goldspec looks for `goldspec.toml` where you are, then in
 `spec/`; where neither has one, a check reads `spec/` on the defaults. `--sibling` is the command-line form of the `siblings` key below,
 repeatable, and adds to any the file names.
 
-**Reading a spec you did not write?** Start with `goldspec --tree`. It prints the chapters in the
+**Reading a spec you did not write?** Start with `goldspec tree`. It prints the chapters in the
 order to read them: the main flow first, then each chapter beneath the step it expands. It checks
 nothing. With no directory named, it looks for `goldspec.toml` where you are, then in `spec/`, and if
 neither has one it says where it looked and exits `2`. A spec on the defaults, with no such file, is named: `goldspec --tree spec`.
@@ -86,18 +86,28 @@ step with its story, requirements and neighbours, a requirement, unknown, inform
 titles. Each says where else the spec names its id, and several IDs may be given at once. With no ID it lists the chapters. Each part names the file and lines it came from and ends
 with what to ask next. An agent calls it as the `show` tool.
 
-**Writing through an agent?** `goldspec --mcp` serves the gates to any agent client over the
+**Sizing or placing work?** `goldspec steps` prints one line per step: its size, its requirements and
+unknowns, and which step it is part of. `goldspec diagram ord2` prints the flow `ord2` expands into.
+`goldspec check --only ord2` prints the faults naming `ord2` and counts the others. Every verb takes
+the spec as `--spec DIR`, or as the path of its `goldspec.toml`. To edit a step, `goldspec show --source
+ord2` prints its Markdown as written, with the file and the first and last line.
+
+**Writing through an agent?** `goldspec mcp` serves the gates to any agent client over the
 [Model Context Protocol](https://modelcontextprotocol.io), the open standard agent clients speak, on
 stdin and stdout. Configure your client to start it — most take it as
-`{"command": "goldspec", "args": ["--mcp"]}` — and the agent gets three tools. `chapters` is the
-reading order `--tree` prints, so an agent starts at the main flow rather than at whichever file name
-sorts first. `show` is `goldspec show`. `gates` is the faults exactly as the command prints them, then what the run read. A spec with faults is a result to act
-on, not an error. It writes nothing, opens no port and needs nothing beyond goldspec itself. Both tools read
+`{"command": "goldspec", "args": ["mcp"]}` — and the agent gets five tools. `chapters` is the
+reading order `goldspec tree` prints, so an agent starts at the main flow rather than at whichever file name
+sorts first. `show`, `steps` and `diagram` are the verbs of those names. `gates` is the faults exactly as the command prints them, then what the run read. A spec with faults is a result to act
+on, not an error. It writes nothing, opens no port and needs nothing beyond goldspec itself. Every tool reads
 the spec of the folder your client has open, so you type no path: a client that shares its open
 folders is asked for them; with several open, the first holding a spec is read and the
 answer names it; a client that shares none gets the folder it started goldspec in. The
 current protocol revision and the handshake revisions before it are both served. Paired with
 `plumb mcp`, an agent checks a spec before writing the tests that cite it.
+
+**Checking text from your own program?** `from goldspec import read_diagram, diagram_faults,
+requirement_id, read_chapter` asks the gates' own readers about a flowchart, a requirement line or a
+chapter file, with no spec directory needed.
 
 ## Your conventions, in one place both forms read
 

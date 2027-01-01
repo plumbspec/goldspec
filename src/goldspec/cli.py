@@ -9,39 +9,73 @@ or from a shell while authoring.
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 
 from goldspec import __version__
-from goldspec.api import SpecNotFound
 from goldspec.conventions import CONFIG_NAME, ConfigError
-from goldspec.project import NoSpecFound, Project, SpecNotThere
+from goldspec.project import NoSpecFound, Project, SpecNotThere, no_flow
+from goldspec.show import LIMIT, NothingNamed, nothing_named
+
+SPEC_HELP = f"the spec directory (default: found by its {CONFIG_NAME}, here or in spec/)"
+
+#: Each verb and what it does, as `--help` lists them.
+VERBS = (("check [DIR]", "run the gates (what `goldspec [DIR]` does); --only ID for one id's faults"),
+         ("tree [DIR]", "the chapters in the order to read them"),
+         ("show [ID...]", "the content of one or more ids; --source for the lines as written"),
+         ("steps [ID...]", "each step's size and where it sits"),
+         ("diagram [ID]", "the flow a step or chapter draws"),
+         ("mcp", "serve the same to an agent over the Model Context Protocol"))
+
+
+def _parser(verb: str, description: str, **more) -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog=f"goldspec {verb}", description=description,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter, **more)
+    parser.add_argument("--spec", metavar="DIR", help=SPEC_HELP)
+    return parser
+
+
+def _read(parser: argparse.ArgumentParser, args, verb: str) -> Project | None:
+    """The project a read is about, or ``None`` once it has been said that there is none. A read
+    writes nothing, so a `spec/` may be guessed."""
+    try:
+        return Project.locate(args.spec, guess=True, typed=False)
+    except NoSpecFound as none:
+        print(f"goldspec: no {none.here / CONFIG_NAME} or {none.beneath / CONFIG_NAME} — name the "
+              f"spec: goldspec {verb} --spec DIR", file=sys.stderr)
+        return None
+    except (SpecNotThere, ConfigError) as bad:
+        parser.error(str(bad))
 
 
 def _show(argv: list[str]) -> int:
     """`goldspec show [ID]` — one part of the spec by id, for a reader with little context
     (`spe6-3-1-sr01`)."""
-    from goldspec.show import LIMIT, nothing_named
-
-    parser = argparse.ArgumentParser(
-        prog="goldspec show", formatter_class=argparse.RawDescriptionHelpFormatter,
-        description="Print one part of the spec, as plain text of at most "
-                    f"{LIMIT} bytes, without reading a chapter file.",
+    parser = _parser("show",
+        "Print one part of the spec, as plain text of at most "
+        f"{LIMIT} bytes, without reading a chapter file.",
         epilog="ID is a step (spe6-3-1), a requirement or unknown (spe6-3-1-ur4), an information "
                "row (spe6-3-1-inf01), a decision or parameter, a glossary term, or a chapter's file name. With no ID, the chapters in reading order. "
                "Each part ends with what to ask next.")
     parser.add_argument("ids", nargs="*", metavar="ID",
                         help="what to show; several are answered in one call, in the order asked")
-    parser.add_argument("--spec", metavar="DIR",
-                        help=f"the spec directory (default: found by its {CONFIG_NAME}, here or in spec/)")
+    parser.add_argument("--source", action="store_true",
+                        help="the id's lines as the chapter writes them, with the file and the first "
+                             "and last line, to edit and write back")
+    parser.add_argument("--json", action="store_true", help="with --source, the same as JSON")
     args = parser.parse_args(argv)
-    try:
-        project = Project.locate(args.spec, guess=True, typed=False)
-    except NoSpecFound as none:
-        print(f"goldspec: no {none.here / CONFIG_NAME} or {none.beneath / CONFIG_NAME} — name the "
-              "spec: goldspec show ID --spec DIR", file=sys.stderr)
+    if (project := _read(parser, args, "show ID")) is None:
         return 2
-    except (SpecNotThere, ConfigError) as bad:
-        parser.error(str(bad))
+    if args.json and not args.source:
+        parser.error("--json goes with --source")
+    if args.source:
+        if not args.ids:
+            parser.error("--source needs an ID")
+        written = project.source(args.ids)
+        print(json.dumps(written.as_json(), indent=2) if args.json else written.text(), end="")
+        for ident in written.missing:
+            print(f"goldspec: {nothing_named(ident)}", file=sys.stderr)
+        return 1 if written.missing else 0
     shown = project.show(args.ids)
     if len(args.ids) > 1:
         print(shown.text, end="")
@@ -53,180 +87,64 @@ def _show(argv: list[str]) -> int:
     return 0
 
 
-def _list_nodes(argv: list[str]) -> int:
-    """`goldspec list-nodes [--spec DIR]` — recursively list all node ids with token estimates and requirement counts."""
-    from goldspec.api import list_nodes
-    parser = argparse.ArgumentParser(
-        prog="goldspec list-nodes",
-        description="List all nodes in the spec with the facts a consumer sizes them from.",
-        formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--spec", metavar="DIR",
-                        help=f"the spec directory (default: found by its {CONFIG_NAME}, here or in spec/)")
+def _steps(argv: list[str]) -> int:
+    """`goldspec steps [ID...]` (`spe6-3-1-sr12`)."""
+    parser = _parser("steps", "One line per step: its size, and where it sits.")
+    parser.add_argument("ids", nargs="*", metavar="ID", help="the steps wanted (default: all)")
+    parser.add_argument("--json", action="store_true", help="the same facts as JSON")
     args = parser.parse_args(argv)
-    try:
-        result = list_nodes(spec_dir=args.spec)
-        import json
-        print(json.dumps(result.as_json(), indent=2))
-        return 0
-    except (SpecNotFound, ConfigError) as e:
-        print(f"goldspec: {e}", file=sys.stderr)
+    if (project := _read(parser, args, "steps")) is None:
         return 2
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        return 1
-
-
-def _size(argv: list[str]) -> int:
-    """`goldspec size <id> [--spec DIR]` — token count, requirement count, story word count for one node."""
-    from goldspec.api import size
-    parser = argparse.ArgumentParser(
-        prog="goldspec size",
-        description="Show the facts a consumer sizes one node from.",
-        formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("id", help="node id to size")
-    parser.add_argument("--spec", metavar="DIR",
-                        help=f"the spec directory (default: found by its {CONFIG_NAME}, here or in spec/)")
-    args = parser.parse_args(argv)
-    try:
-        result = size(spec_dir=args.spec, node_id=args.id)
-        import json
-        print(json.dumps({
-            "id": result.id,
-            "title": result.title,
-            "tokens": result.tokens,
-            "requirements": result.requirements,
-            "story_words": result.story_words,
-        }, indent=2))
-        return 0
-    except (SpecNotFound, ConfigError) as e:
-        print(f"goldspec: {e}", file=sys.stderr)
-        return 2
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        return 1
-
-
-def _validate(argv: list[str]) -> int:
-    """`goldspec validate <id> [--spec DIR]` — run goldspec's internal node-shape validator, return PASS/FAIL with details."""
-    from goldspec.api import validate
-    parser = argparse.ArgumentParser(
-        prog="goldspec validate",
-        description="Validate one node using the spec gates.",
-        formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("id", help="node id to validate")
-    parser.add_argument("--spec", metavar="DIR",
-                        help=f"the spec directory (default: found by its {CONFIG_NAME}, here or in spec/)")
-    args = parser.parse_args(argv)
-    try:
-        result = validate(spec_dir=args.spec, node_id=args.id)
-        import json
-        print(json.dumps({
-            "id": result.id,
-            "ok": result.ok,
-            "faults": result.faults,
-        }, indent=2))
-        return 0
-    except (SpecNotFound, ConfigError) as e:
-        print(f"goldspec: {e}", file=sys.stderr)
-        return 2
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        return 1
+    steps = project.steps(args.ids)
+    print(json.dumps(steps.as_json(), indent=2) if args.json else steps.text())
+    if steps.missing:
+        print(f"goldspec: no step named {', '.join(steps.missing)}", file=sys.stderr)
+    return 1 if steps.missing else 0
 
 
 def _diagram(argv: list[str]) -> int:
-    """`goldspec diagram <id> [--spec DIR]` — extract the diagram for a node's chapter."""
-    from goldspec.api import mermaid
-    parser = argparse.ArgumentParser(
-        prog="goldspec diagram",
-        description="Extract diagram for a node's chapter.",
-        formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("id", help="node id to get diagram for")
-    parser.add_argument("--spec", metavar="DIR",
-                        help=f"the spec directory (default: found by its {CONFIG_NAME}, here or in spec/)")
+    """`goldspec diagram ID` (`spe6-3-1-sr16`)."""
+    parser = _parser("diagram", "The flow a chapter draws; for a step, the flow that expands it, "
+                                "or if none does, the one it is drawn in.")
+    parser.add_argument("id", nargs="?", metavar="ID",
+                        help="a step id or a chapter file name (default: the main flow)")
+    parser.add_argument("--json", action="store_true", help="the same as JSON")
     args = parser.parse_args(argv)
-    try:
-        result = mermaid(spec_dir=args.spec, node_id=args.id)
-        import json
-        print(json.dumps({
-            "node_id": result.node_id,
-            "chapter": result.chapter,
-            "diagram": result.diagram,
-        }, indent=2))
-        return 0
-    except (SpecNotFound, ConfigError) as e:
-        print(f"goldspec: {e}", file=sys.stderr)
+    if (project := _read(parser, args, "diagram")) is None:
         return 2
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
+    try:
+        flow = project.flow(args.id)
+    except NothingNamed:
+        print(f"goldspec: {no_flow(args.id)}", file=sys.stderr)
         return 1
+    print(json.dumps(flow.as_json(), indent=2) if args.json else flow.text())
+    return 0
 
 
-def _gates(argv: list[str]) -> int:
-    """`goldspec gates [--spec DIR]` — run the full spec-gate report over the whole directory."""
-    from goldspec.api import check_spec
-    parser = argparse.ArgumentParser(
-        prog="goldspec gates",
-        description="Run the spec gates over a spec directory.",
-        formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--spec", metavar="DIR",
-                        help=f"the spec directory (default: found by its {CONFIG_NAME}, here or in spec/)")
-    parser.add_argument("--sibling", action="append", default=[], metavar="DIR",
-                        help="another spec directory of the same corpus")
-    args = parser.parse_args(argv)
-    try:
-        result = check_spec(spec_dir=args.spec, siblings=args.sibling)
-        for line in result.text.splitlines():
-            print(line)
-        if result.notes:
-            for note in result.notes:
-                if note.strip():
-                    print(f"goldspec: {note}", file=sys.stderr)
-        return 1 if result.problems else 0
-    except (SpecNotFound, ConfigError) as e:
-        print(f"goldspec: {e}", file=sys.stderr)
-        return 2
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        return 1
+READS = {"show": _show, "steps": _steps, "diagram": _diagram}
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] and argv[0] in READS:
+        return READS[argv[0]](argv[1:])
+    # `check`, `tree` and `mcp` are the bare command's forms under a verb's name.
+    verb = argv[0] if argv[:1] and argv[0] in ("check", "tree", "mcp") else ""
+    if verb:
+        argv = argv[1:] if verb == "check" else [f"--{verb}", *argv[1:]]
 
-    # Route subcommands
-    if argv[:1] == ["show"]:
-        return _show(argv[1:])
-    if argv[:1] == ["list-nodes"]:
-        return _list_nodes(argv[1:])
-    if argv[:1] == ["size"]:
-        return _size(argv[1:])
-    if argv[:1] == ["validate"]:
-        return _validate(argv[1:])
-    if argv[:1] == ["diagram"]:
-        return _diagram(argv[1:])
-    if argv[:1] == ["gates"]:
-        return _gates(argv[1:])
-
-    parser = argparse.ArgumentParser(prog="goldspec", description=__doc__.splitlines()[0],
-                                     epilog="goldspec show [ID] [--spec DIR] prints one part of "
-                                            "the spec by id: a step, a requirement or a chapter's "
-                                            "step titles.\n"
-                                            "goldspec list-nodes [--spec DIR] lists all nodes with sizing.\n"
-                                            "goldspec size <id> [--spec DIR] shows sizing for one node.\n"
-                                            "goldspec validate <id> [--spec DIR] validates one node.\n"
-                                            "goldspec diagram <id> [--spec DIR] extracts the diagram for a node's chapter.\n"
-                                            "goldspec gates [--spec DIR] runs the full spec-gate report over the whole directory.",
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        prog=f"goldspec {verb}".strip(), description=__doc__.splitlines()[0],
+        epilog="verbs:\n" + "\n".join(f"  goldspec {name:<14}  {does}" for name, does in VERBS),
+        formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--version", action="version", version=f"goldspec {__version__}")
     parser.add_argument("spec", nargs="?",
                         help=f"the spec directory (default: found by its {CONFIG_NAME}, here or "
                               "in spec/; a check with no such file reads spec/)")
+    parser.add_argument("--spec", dest="named", metavar="DIR", help="the same, as every verb takes it")
+    parser.add_argument("--only", metavar="ID",
+                        help="only the faults naming this step, requirement, row or chapter, with a "
+                             "count of the others; every gate still runs")
     parser.add_argument(
         "--sibling", action="append", default=[], metavar="DIR",
         help="another spec directory of the same corpus, read for the elements it defines and not "
@@ -245,6 +163,9 @@ def main(argv: list[str] | None = None) -> int:
         help="serve the gates to an agent over the Model Context Protocol, on stdin and stdout — "
              "the command an agent client is configured to start")
     args = parser.parse_args(argv)
+    if args.spec and args.named:
+        parser.error("name the spec once: DIR or --spec DIR")
+    args.spec = args.spec or args.named
 
     if args.mcp:
         # `spe5-ur08`: the gates as a tool, for an author writing through an agent.
@@ -290,7 +211,11 @@ def main(argv: list[str] | None = None) -> int:
     # is phrased as a verdict on the spec, and where the real cause is a convention mismatch the
     # reader has no way to suspect it. Naming the basis is what makes a wrong verdict diagnosable
     # instead of a reason to conclude the method does not fit.
-    checked = project.check()
+    try:
+        checked = project.check(only=args.only)
+    except NothingNamed:
+        print(f"goldspec: {nothing_named(args.only)}", file=sys.stderr)
+        return 1
 
     # What the run judged by and what it read, on stderr and for the same reason: stdout is exactly the
     # gate's problems and their count (`spe6-3-7`), and a line of context there would be a view stating
@@ -307,7 +232,7 @@ def main(argv: list[str] | None = None) -> int:
     # unconditionally, which is the one failure this command exists to make impossible.
     for line in checked.lines():
         print(line)
-    return 1 if checked.report.problems else 0
+    return 1 if checked.problems else 0
 
 
 if __name__ == "__main__":

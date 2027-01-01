@@ -93,7 +93,7 @@ class _Arrows:
     _HOP = re.compile(
         rf"(?P<both><)?[-.=]+[^>\n]*>\s*(?:\|[^|]*\|\s*)?(?P<node>[A-Za-z_][A-Za-z0-9_]*){_SHAPE}")
     #: The node a chain starts from, at the head of the line.
-    _HEAD = re.compile(rf"^\s+([A-Za-z_][A-Za-z0-9_]*){_SHAPE}\s*(?=<?[-.=]+[^>\n]*>)", re.M)
+    _HEAD = re.compile(rf"^\s*([A-Za-z_][A-Za-z0-9_]*){_SHAPE}\s*(?=<?[-.=]+[^>\n]*>)", re.M)
     #: An arrow with no reading: a line with no head (`---`, `-.-`, `===`), an invisible one (`~~~`),
     #: and the circle and cross ends (`o--o`, `x--x`, `--o`, `--x`). Each is real Mermaid, and each
     #: would otherwise be skipped (`spe1-sr9`).
@@ -103,7 +103,33 @@ class _Arrows:
     _NOT_DRAWN = re.compile(
         r'"[^"]*"|\|[^|]*\||\[\[.*?\]\]|\(\[.*?\]\)|\[.*?\]|\{.*?\}|\(.*?\)')
 
+    #: Where a `;` or an `&` is part of what is written and not of how it is joined.
+    _HELD = re.compile(_NOT_DRAWN.pattern + r"|&#?\w+;|#\w+;")
+    #: `&` standing between nodes on one side of an arrow.
+    _AMPERSAND = re.compile(r"\s&\s")
+
+    def _masked(self, line: str) -> str:
+        """The line with labels blanked, each character for one, so positions still hold."""
+        return self._HELD.sub(lambda m: "_" * len(m.group(0)), line)
+
+    def statements(self, line: str) -> list:
+        """The statements `;` sets apart on one line (`spe1-sr10`)."""
+        masked, found, at = self._masked(line), [], 0
+        for cut in [i for i, c in enumerate(masked) if c == ";"] + [len(line)]:
+            found.append(line[at:cut])
+            at = cut + 1
+        return [s for s in found if s.strip()]
+
+    def ampersand(self, statement: str) -> bool:
+        """Whether nodes are joined with `&` beside an arrow, which `joining` does not read."""
+        if _NOT_A_DRAWING.match(statement):
+            return False
+        masked = self._masked(statement)
+        return bool(self._AMPERSAND.search(masked) and re.search(r"[-.=]{2,}>|[-=]{3}", masked))
+
     def joining(self, line: str) -> list:
+        if _NOT_A_DRAWING.match(line) or self.ampersand(line):
+            return []
         head = self._HEAD.match(line)
         if not head:
             return []
@@ -207,14 +233,15 @@ class Mermaid:
             link = self._LINK.match(line)
             if link:
                 links.append(Link(link.group(1), link.group(2), at))
-            if _NOT_A_DRAWING.match(line):
-                continue
-            for ref in self._shapes.on(line):
-                self._note(known, ref)
-            for edge in self._arrows.joining(line):
-                edges.append(edge)
-                self._note(known, _Ref(edge.source, "", "step", ""))
-                self._note(known, _Ref(edge.target, "", "step", ""))
+            for statement in self._arrows.statements(line):
+                if _NOT_A_DRAWING.match(statement):
+                    continue
+                for ref in self._shapes.on(statement):
+                    self._note(known, ref)
+                for edge in self._arrows.joining(statement):
+                    edges.append(edge)
+                    self._note(known, _Ref(edge.source, "", "step", ""))
+                    self._note(known, _Ref(edge.target, "", "step", ""))
         nodes = tuple(Node(*ref) for ref in known.values())
         return Diagram(nodes, tuple(edges), tuple(roles), tuple(links), block.line)
 
@@ -236,6 +263,10 @@ class Mermaid:
             if bare:
                 found.append(Fault(at, f"a bare `{bare}` inside an unquoted label — quote the label or "
                                        f"the whole diagram fails to render: {line.strip()[:70]}", Code.DIAGRAM_BARE_DELIMITER))
+            if any(self._arrows.ampersand(s) for s in self._arrows.statements(line)):
+                found.append(Fault(at, f"nodes joined with `&` are not read, so the flow is worked out "
+                                       f"as if the line were not there — draw one arrow to a line: "
+                                       f"{line.strip()[:70]}", Code.DIAGRAM_UNREAD_ARROW))
             unread = self._arrows.unread(line)
             if unread:
                 found.append(Fault(at, f"the arrow `{unread}` is one this check does not read, so the "

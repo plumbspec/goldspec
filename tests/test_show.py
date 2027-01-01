@@ -306,9 +306,9 @@ def test_the_show_tool_hands_back_what_the_command_prints(monkeypatch, capsys, t
     """`spe6-3-1-sr01` — one part, derived once: the tool and the command say the same."""
     spec = _corpus(tmp_path)
     answers = _serve(monkeypatch,
-                     _call(1, "show", {"id": "ord2", "spec": str(spec)}),
+                     _call(1, "show", {"ids": ["ord2"], "spec": str(spec)}),
                      _call(2, "show", {"spec": str(spec)}),
-                     _call(3, "show", {"id": "ord9", "spec": str(spec)}))
+                     _call(3, "show", {"ids": ["ord9"], "spec": str(spec)}))
     handed = "\n".join(i["text"] for i in answers[1]["result"]["content"])
     assert answers[1]["result"]["isError"] is False
     monkeypatch.undo()

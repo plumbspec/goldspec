@@ -28,7 +28,7 @@ flowchart TD
     ALTQ{a flow proposed<br/>in place of this one?}:::question
     ALT[[<b>spe6-1</b> · gate a proposed flow<br/>▸ drills down]]:::subroutine
     VIE[[<b>spe6-3</b> · answer an audience<br/>▸ drills down]]:::subroutine
-    SEAM[<b>spe8</b> · seam between MCP and CLI interfaces]]:::process
+    SEAM[<b>spe8</b> · serve a command and an agent from one answer]:::process
 
     OUT([<b>END</b> · a chapter a person reads, a gate holds,<br/>and an audience is answered from]):::good
 
@@ -148,7 +148,8 @@ flowchart TD
     step and what a step reaches are the same for `A <--> B` as for the two arrows it stands for
   * spe1-sr9 - an arrow the reader does not read is named, with its line, and is never skipped: a
     flow read with an arrow missing answers about a graph the chapter does not draw, and says nothing
-    about it
+    about it. One the reader does read is read however its line is indented, each statement a `;`
+    sets apart as its own, and nodes joined beside an arrow with `&` are among those named
 
 #### Non-Functional Requirements
   * spe1-nfr1 - a flow too dense to read on one sheet has a step in it that is really a process
@@ -401,6 +402,9 @@ flowchart TD
   * spe5-sr11 - the gates are served over the protocol's stdio transport, from a process the client
     starts, written on the language's standard library, and every fault an agent is handed is one
     the command line prints, derived once
+  * spe5-sr18 - the faults of one step, requirement, unknown, row or chapter can be asked for alone:
+    those that name it or an undeclared id written in it, with the count of the others, every gate still run over the whole spec; an id
+    the spec does not have is refused and never answered with none
   * spe5-sr12 - the common call passes nothing: an optional argument is described as one to leave
     out, saying what is checked without it, so a small model calls the gates rather than asking
     which directory to pass
@@ -520,41 +524,46 @@ flowchart TD
 
 ---
 
-### spe8 · seam between MCP and CLI interfaces
+### spe8 · serve a command and an agent from one answer
 
-> **As a developer using both MCP and CLI, I want both interfaces to call the same underlying API so that functionality is not duplicated and both interfaces can be extended for AI agent needs.**
+> **As somebody reading or checking a spec from a shell or through an agent, I want both to be told
+> the same thing, so that what I learn does not depend on how I asked.**
 
 #### Information
 
 | Information | IO | Description | Required | Provenance |
 |---|---|---|---|---|
-| spe8-inf1 | In | `config` | yes | parent |
-| spe8-inf2 | In | `annotation` | yes | parent |
-| spe8-inf3 | In | `working_tree` | yes | parent |
-| spe8-inf4 | Out | `api_interface` | yes | derived |
-| spe8-inf5 | Out | `mcp_client` | yes | derived |
-| spe8-inf6 | Out | `cli_client` | yes | derived |
-| spe8-inf7 | Out | `shared_api` | yes | derived |
+| spe8-inf1 | In | `spec` | yes | parent |
+| spe8-inf2 | In | `request` | yes | authored |
+| spe8-inf3 | Out | `answer` | yes | derived |
 
 #### User Requirements
-  * spe8-ur1 - the MCP interface and CLI interface must call the same underlying API functions
-  * spe8-ur2 - the API layer must expose all core functionality (board, story, etc.) that both interfaces need
-  * spe8-ur3 - the API layer must be thin, with CLI and MCP as thin wrappers that call into it
-  * spe8-ur4 - the API layer must be versioned and backward compatible
+  * spe8-ur1 - a question asked of a spec has one answer, from the command and from the agent tool
+  * spe8-ur2 - each thing that can be asked has one name and does one job: the reading order, a part
+    by id, the facts of the steps, the flow a step or chapter draws, and the faults
 
 #### System Requirements
-  * spe8-sr1 - the API layer must be accessible via both MCP and CLI interfaces
-  * spe8-sr2 - the API layer must not duplicate functionality between the two interfaces
-  * spe8-sr3 - the API layer must be tested independently of both MCP and CLI interfaces
+  * spe8-sr1 - the command and the agent tools ask one use case, the project, and hand on the text it
+    gives; neither holds logic of its own about the spec
+  * spe8-sr2 - the verbs are `tree`, `show`, `steps`, `diagram` and `check`, and the tools are
+    `chapters`, `show`, `steps`, `diagram` and `gates`
+  * spe8-sr3 - every verb takes the spec directory as `--spec`, and an id a command cannot find is
+    said by name and is never a pass
+  * spe8-sr7 - wherever a spec directory is named, its `goldspec.toml` may be named instead, and
+    means the spec a reader standing beside that file would mean
+  * spe8-sr4 - a program asks about text it holds, with no spec around it, through public functions:
+    a diagram's nodes, arrows, starts, ends and what hangs off the flow; what stops the diagram
+    rendering; and whether a line is read as a requirement, with its id
+  * spe8-sr5 - a program reads a chapter file into its steps through a public function
+  * spe8-sr6 - each of these reads by the code the gates read with, so a program and a gate cannot
+    disagree about one text
 
 #### Non-Functional Requirements
-  * spe8-nfr1 - the API layer must be thin and not add significant overhead
-  * spe8-nfr2 - the API layer must not break existing functionality when added
-  * spe8-nfr3 - the API layer must be versioned and backward compatible
+  * spe8-nfr1 - there is one derivation of each answer, so a fault the command reports and a fault the
+    agent is handed are the same fault
 
 #### Unknowns
-  * spe8-u1 - what the exact API surface should be is undecided
-  * spe8-u2 - how to version the API layer is undecided
+
 
 ## Glossary
 
@@ -574,41 +583,6 @@ flowchart TD
 | Open unknown | Something nobody has decided, with what would settle it, hanging off the step it affects. |
 | Technical definition | A document behind a step carrying types, keys and formats, so a chapter stays in the language of the work. |
 | Fault | What a gate found. Names the file, the id, and what to do about it. |
-
-### spe8 · seam between MCP and CLI interfaces
-
-> **As a developer using both MCP and CLI, I want both interfaces to call the same underlying API so that functionality is not duplicated and both interfaces can be extended for AI agent needs.**
-
-#### Information
-
-| Information | IO | Description | Required | Provenance |
-|---|---|---|---|---|
-| spe8-inf1 | In | `config` | yes | parent |
-| spe8-inf2 | In | `annotation` | yes | parent |
-| spe8-inf3 | In | `working_tree` | yes | parent |
-| spe8-inf4 | Out | `api_interface` | yes | derived |
-| spe8-inf5 | Out | `mcp_client` | yes | derived |
-| spe8-inf6 | Out | `cli_client` | yes | derived |
-| spe8-inf7 | Out | `shared_api` | yes | derived |
-
-#### User Requirements
-  * spe8-ur1 - both interfaces call the exact same underlying API functions
-  * spe8-ur2 - the API layer must expose all core functionality (board, story, etc.) that both interfaces need
-  * spe8-ur3 - the API layer must be thin, with CLI and MCP as thin wrappers that call into it
-  * spe8-ur4 - the API layer must be versioned and backward compatible
-
-#### System Requirements
-  * spe8-sr1 - both MCP and CLI resolve their requests through one API module, never two copies of one capability
-  * spe8-sr2 - the API layer is testable independently of both interfaces, and each interface is tested as an implementation of it
-  * spe8-sr3 - a capability the MCP interface serves is served by the CLI and vice versa through the same API, never through a second implementation
-
-#### Non-Functional Requirements
-  * spe8-nfr1 - the API layer adds no second source of truth: a fault the command reports and a fault the agent is handed are the same fault, derived once
-  * spe8-nfr2 - the API layer costs nothing the interfaces do not already pay: no extra run is made to serve either interface
-
-#### Unknowns
-  * spe8-u1 - whether the API layer is a module in its own namespace or one function per capability is undecided
-  * spe8-u2 - how to version the API layer is undecided
 
 ---
 

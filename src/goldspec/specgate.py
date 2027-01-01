@@ -406,6 +406,21 @@ def _enters(corpus: Corpus, drawn_only: bool = False) -> dict[str, set[str]]:
     return enters
 
 
+def expansions(corpus: Corpus) -> dict[str, str]:
+    """``step id -> the chapter that expands it``, as the flows draw it (`spe6-3-1-sr14`): a step
+    drawn as a sub-flow, and the chapter whose steps nest under it."""
+    from goldspec.review import expands
+
+    chapters = corpus.chapters()
+    found = {}
+    for name, chapter in chapters.items():
+        for drawn in (chapter.flow.subflow_ids() if chapter else ()):
+            for child, theirs in chapters.items():
+                if theirs and child != name and expands(drawn, theirs):
+                    found.setdefault(drawn, child)
+    return found
+
+
 def _below(start: str, enters: dict[str, set[str]]) -> set[str]:
     """Every flow reached from `start`, `start` among them."""
     reached, todo = set(), [start]

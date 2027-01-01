@@ -129,6 +129,10 @@ class Diagram:
         return Terminals([h for h in free if h in sources and h not in targets],
                          [h for h in free if h in targets and h not in sources])
 
+    def hanging(self) -> list:
+        """The handles attached to the flow and not part of it: a value or an open question."""
+        return [node.handle for node in self.nodes if node.hangs_off_the_flow()]
+
     def leads_to(self) -> dict:
         """handle -> the handles it points at."""
         found: dict = {}
